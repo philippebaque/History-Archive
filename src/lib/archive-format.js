@@ -1,4 +1,5 @@
 import { extractDomain, isValidMonthKey } from './date-utils.js';
+import { t } from './i18n.js';
 
 export const ARCHIVE_SCHEMA_VERSION = 1;
 export const ARCHIVE_SOURCE = 'vivaldi-history-archive';
@@ -10,7 +11,7 @@ export const ARCHIVE_SOURCE = 'vivaldi-history-archive';
  */
 export function normalizeEntry(raw) {
   if (!raw || typeof raw.url !== 'string' || !raw.url) {
-    throw new Error('Entrée invalide : URL manquante.');
+    throw new Error(t('errMissingUrl'));
   }
 
   const rawVisits = Array.isArray(raw.visits) ? raw.visits : [];
@@ -98,7 +99,7 @@ export function mergeArchiveEntries(existingEntries, incomingEntries) {
  */
 export function buildMonthlyArchive(monthKey, entries, exportedAt = new Date().toISOString()) {
   if (!isValidMonthKey(monthKey)) {
-    throw new Error(`Mois invalide : ${String(monthKey)}`);
+    throw new Error(t('errInvalidMonthKey', { value: String(monthKey) }));
   }
 
   const normalized = mergeArchiveEntries([], entries);
@@ -150,7 +151,7 @@ export function parseAndValidateImportJson(jsonText) {
   try {
     parsed = JSON.parse(jsonText);
   } catch (err) {
-    throw new Error(`JSON invalide : ${err.message}`);
+    throw new Error(t('errInvalidJson', { error: err.message }));
   }
 
   let candidates;
@@ -161,17 +162,17 @@ export function parseAndValidateImportJson(jsonText) {
   } else if (parsed && typeof parsed === 'object' && isValidMonthKey(parsed.month)) {
     candidates = [parsed];
   } else {
-    throw new Error('Format JSON non reconnu (attendu : archive mensuelle ou lot d’archives).');
+    throw new Error(t('errUnrecognizedJson'));
   }
 
   if (candidates.length === 0) {
-    throw new Error('Le fichier JSON ne contient aucune archive mensuelle.');
+    throw new Error(t('errEmptyJsonArchives'));
   }
 
   const results = [];
   for (const item of candidates) {
     if (!item || !isValidMonthKey(item.month) || !Array.isArray(item.entries)) {
-      throw new Error(`Archive mensuelle invalide pour le mois : ${String(item?.month)}`);
+      throw new Error(t('errInvalidMonthlyArchive', { month: String(item?.month) }));
     }
     const validEntries = [];
     for (const rawEntry of item.entries) {

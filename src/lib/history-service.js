@@ -11,11 +11,13 @@ import {
   toMonthKey
 } from './date-utils.js';
 import { getMonthArchive, upsertMonthArchive } from './db.js';
+import { setActiveLanguage, t } from './i18n.js';
 
 export const DEFAULT_SETTINGS = {
   autoArchiveEnabled: false,
   keepMonths: 6,
   autoExportJson: false,
+  language: 'auto',
   lastAutoRunAt: null,
   lastAutoStatus: null
 };
@@ -237,7 +239,7 @@ export async function archiveSingleMonth(monthKey, options = {}) {
   // Safety verification: read back from IndexedDB before deleting anything from Vivaldi
   const verified = await getMonthArchive(monthKey);
   if (!verified || verified.stats.urlCount < meta.urlCount || verified.stats.visitCount === 0) {
-    throw new Error(`Échec de vérification IndexedDB pour ${monthKey} — suppression annulée.`);
+    throw new Error(t('errVerifyIndexedDb', { month: monthKey }));
   }
 
   let exportedFilename = null;
@@ -339,6 +341,7 @@ export async function exportMonthsToJson(monthKeys, options = {}) {
  */
 export async function runAutoArchiveCycle(options = {}) {
   const settings = await getSettings();
+  setActiveLanguage(settings.language);
   if (!settings.autoArchiveEnabled && !options.force) {
     return { skipped: true, reason: 'disabled', archived: [] };
   }

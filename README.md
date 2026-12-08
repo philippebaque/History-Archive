@@ -1,3 +1,5 @@
+> **Français | [English](README.en.md)**
+
 # History Archive — Extension Vivaldi (Manifest V3)
 
 **History Archive** est une extension **Manifest V3** conçue pour **alléger l’historique actif de Vivaldi** (et des navigateurs basés sur Chromium) en archivant vos anciennes visites **mois par mois** dans une base locale **IndexedDB** et/ou en **fichiers JSON**, tout en restant consultables à la demande.
@@ -136,7 +138,9 @@ sqlite3 "$HOME/Library/Application Support/Vivaldi/Default/History" "VACUUM;"
 ## 📁 Structure du projet et tests
 
 - `manifest.json` — Configuration Manifest V3
+- `_locales/en/` & `_locales/fr/` — Localisation du manifeste de l’extension
 - `src/background.js` — *Service worker* et planification `chrome.alarms`
+- `src/lib/i18n.js` — Dictionnaire bilingue FR/EN et sélecteur de langue
 - `src/lib/date-utils.js` — Bornes mensuelles et calcul de rétention
 - `src/lib/archive-format.js` — Normalisation, fusion sans doublon, validation JSON
 - `src/lib/db.js` — Stockage et recherche IndexedDB (`HistoryArchiveDB`)

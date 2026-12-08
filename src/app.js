@@ -2,7 +2,6 @@ import { formatMonthLabel, getCutoffMonthKey, toMonthKey } from './lib/date-util
 import {
   deleteMonthArchive,
   getGlobalArchiveStats,
-  getMonthArchive,
   listMonthMeta,
   searchArchives
 } from './lib/db.js';
@@ -14,12 +13,15 @@ import {
   saveSettings,
   scanActiveHistoryByMonth
 } from './lib/history-service.js';
+import { applyDomTranslations, getIntlLocale, setActiveLanguage, t } from './lib/i18n.js';
 
-const numFmt = new Intl.NumberFormat('fr-FR');
+function getNumFmt() {
+  return new Intl.NumberFormat(getIntlLocale());
+}
 
 function formatBytes(bytes) {
-  if (!bytes) return '0 o';
-  const units = ['o', 'Ko', 'Mo', 'Go'];
+  const units = t('byteUnits').split(',');
+  if (!bytes) return `0 ${units[0]}`;
   let idx = 0;
   let val = bytes;
   while (val >= 1024 && idx < units.length - 1) {
@@ -35,17 +37,19 @@ function isSafeHttpUrl(url) {
 
 // State
 let activeMonths = [];
+let hasScanned = false;
 let selectedMonths = new Set();
 let archivedMetaMap = new Map();
-let currentViewerScope = 'ALL'; // 'ALL' | 'YEAR:2024' | '2024-05'
+let currentViewerScope = 'ALL';
 let viewerOffset = 0;
 const VIEWER_PAGE_SIZE = 100;
 
-// Header elements
+// Header & language elements
 const hdrMonths = document.getElementById('hdrMonths');
 const hdrUrls = document.getElementById('hdrUrls');
 const hdrVisits = document.getElementById('hdrVisits');
 const hdrBytes = document.getElementById('hdrBytes');
+const langSelect = document.getElementById('langSelect');
 
 // Modal elements
 const confirmModal = document.getElementById('confirmModal');
@@ -54,7 +58,7 @@ const modalBody = document.getElementById('modalBody');
 const modalCancelBtn = document.getElementById('modalCancelBtn');
 const modalConfirmBtn = document.getElementById('modalConfirmBtn');
 
-function askConfirmation(title, message, confirmLabel = 'Confirmer', danger = false) {
+function askConfirmation(title, message, confirmLabel = t('confirmDefaultBtn'), danger = false) {
   return new Promise((resolve) => {
     modalTitle.textContent = title;
     modalBody.textContent = message;
@@ -87,7 +91,17 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   });
 });
 
+function applyStaticAndPresetTranslations() {
+  document.title = t('appTitle');
+  applyDomTranslations();
+  document.querySelectorAll('.keep-preset').forEach((btn) => {
+    btn.textContent = t('autoKeepPreset', { count: btn.dataset.months });
+  });
+  updateSelectionControls();
+}
+
 async function refreshGlobalState() {
+  const numFmt = getNumFmt();
   const [stats, metas] = await Promise.all([getGlobalArchiveStats(), listMonthMeta()]);
   archivedMetaMap = new Map(metas.map((m) => [m.month, m]));
 
@@ -98,12 +112,10 @@ async function refreshGlobalState() {
 
   renderSidebarMonths(metas);
   renderExportScopes(metas);
-  if (activeMonths.length > 0) {
-    renderActiveMonthsTable();
-  }
+  renderActiveMonthsTable();
 }
 
-// ---------------- TAB 1: SCANNER & ARCHIVER ----------------
+// ---------------- TAB 1: SCAN & ARCHIVE ----------------
 const scanBtn = document.getElementById('scanBtn');
 const presetBeforeYearBtn = document.getElementById('presetBeforeYearBtn');
 const presetOlder6Btn = document.getElementById('presetOlder6Btn');
@@ -116,28 +128,40 @@ const archiveOptionsBar = document.getElementById('archiveOptionsBar');
 const optExportJson = document.getElementById('optExportJson');
 const optBackupOnly = document.getElementById('optBackupOnly');
 const runArchiveBtn = document.getElementById('runArchiveBtn');
-const selectedCountSpan = document.getElementById('selectedCount');
 const archiveResultNotice = document.getElementById('archiveResultNotice');
 const selectAllMonths = document.getElementById('selectAllMonths');
 const activeMonthsBody = document.getElementById('activeMonthsBody');
 
 function updateSelectionControls() {
-  selectedCountSpan.textContent = String(selectedMonths.size);
+  runArchiveBtn.textContent = t('archiveSelectedBtn', { count: selectedMonths.size });
   runArchiveBtn.disabled = selectedMonths.size === 0;
   selectAllMonths.checked =
     activeMonths.length > 0 && activeMonths.every((m) => selectedMonths.has(m.month));
 }
 
 function renderActiveMonthsTable() {
+  const numFmt = getNumFmt();
+  const locale = getIntlLocale();
   const currentMonth = toMonthKey(new Date());
   activeMonthsBody.textContent = '';
+
+  if (!hasScanned) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.className = 'muted';
+    td.textContent = t('tableScanPrompt');
+    tr.appendChild(td);
+    activeMonthsBody.appendChild(tr);
+    return;
+  }
 
   if (activeMonths.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
     td.colSpan = 4;
     td.className = 'muted';
-    td.textContent = 'Aucun historique actif trouvé dans Vivaldi.';
+    td.textContent = t('tableEmptyHistory');
     tr.appendChild(td);
     activeMonthsBody.appendChild(tr);
     return;
@@ -159,28 +183,30 @@ function renderActiveMonthsTable() {
 
     const tdMonth = document.createElement('td');
     const strong = document.createElement('strong');
-    strong.textContent = `${item.month} — ${formatMonthLabel(item.month)}`;
+    strong.textContent = `${item.month} — ${formatMonthLabel(item.month, locale)}`;
     tdMonth.appendChild(strong);
     if (item.month === currentMonth) {
       const badge = document.createElement('span');
       badge.className = 'badge badge-warn';
       badge.style.marginLeft = '8px';
-      badge.textContent = 'Mois en cours';
+      badge.textContent = t('badgeCurrentMonth');
       tdMonth.appendChild(badge);
     }
 
     const tdUrls = document.createElement('td');
-    tdUrls.textContent = `${numFmt.format(item.urlCount)} URL`;
+    tdUrls.textContent = t('urlCountUnit', { count: numFmt.format(item.urlCount) });
 
     const tdStatus = document.createElement('td');
     const meta = archivedMetaMap.get(item.month);
     const statusBadge = document.createElement('span');
     if (meta) {
       statusBadge.className = 'badge badge-ok';
-      statusBadge.textContent = `Archivé (${numFmt.format(meta.visitCount)} visites)`;
+      statusBadge.textContent = t('badgeArchivedVisits', {
+        count: numFmt.format(meta.visitCount)
+      });
     } else {
       statusBadge.className = 'badge badge-muted';
-      statusBadge.textContent = 'Non archivé';
+      statusBadge.textContent = t('badgeNotArchived');
     }
     tdStatus.appendChild(statusBadge);
 
@@ -196,16 +222,21 @@ scanBtn.addEventListener('click', async () => {
   archiveResultNotice.classList.add('hidden');
   scanProgressWrap.classList.remove('hidden');
   scanProgressFill.style.width = '15%';
-  scanProgressLabel.textContent = 'Analyse de l’historique Vivaldi en cours…';
+  scanProgressLabel.textContent = t('scanStarting');
 
   try {
     activeMonths = await scanActiveHistoryByMonth(({ scannedMonths, currentMonth, foundMonths }) => {
-      scanProgressLabel.textContent = `Analyse de ${currentMonth} (${scannedMonths} mois parcourus, ${foundMonths} actifs)…`;
+      scanProgressLabel.textContent = t('scanProgress', {
+        month: currentMonth,
+        scanned: scannedMonths,
+        found: foundMonths
+      });
       scanProgressFill.style.width = `${Math.min(95, 10 + scannedMonths * 1.2)}%`;
     });
 
+    hasScanned = true;
     scanProgressFill.style.width = '100%';
-    scanProgressLabel.textContent = `Analyse terminée : ${activeMonths.length} mois trouvés.`;
+    scanProgressLabel.textContent = t('scanDone', { count: activeMonths.length });
 
     selectedMonths.clear();
     const hasMonths = activeMonths.length > 0;
@@ -217,7 +248,7 @@ scanBtn.addEventListener('click', async () => {
     archiveOptionsBar.classList.toggle('hidden', !hasMonths);
     renderActiveMonthsTable();
   } catch (err) {
-    scanProgressLabel.textContent = `Erreur lors du scan : ${err.message}`;
+    scanProgressLabel.textContent = t('scanError', { error: err.message });
   } finally {
     scanBtn.disabled = false;
   }
@@ -263,6 +294,7 @@ selectAllMonths.addEventListener('change', () => {
 });
 
 runArchiveBtn.addEventListener('click', async () => {
+  const numFmt = getNumFmt();
   const monthsToRun = Array.from(selectedMonths).sort();
   if (monthsToRun.length === 0) return;
 
@@ -272,16 +304,14 @@ runArchiveBtn.addEventListener('click', async () => {
   const includesCurrent = monthsToRun.includes(currentMonth);
 
   const actionText = backupOnly
-    ? `Sauvegarder ${monthsToRun.length} mois dans IndexedDB (sans rien supprimer de Vivaldi)`
-    : `Archiver ${monthsToRun.length} mois dans IndexedDB puis supprimer ces visites de Vivaldi`;
-  const extraWarning = includesCurrent
-    ? ' Attention : le mois en cours est sélectionné.'
-    : '';
+    ? t('confirmArchiveBodyBackup', { count: monthsToRun.length })
+    : t('confirmArchiveBodyPurge', { count: monthsToRun.length });
+  const extraWarning = includesCurrent ? t('confirmArchiveCurrentWarn') : '';
 
   const confirmed = await askConfirmation(
-    'Confirmer l’archivage',
+    t('confirmArchiveTitle'),
     `${actionText} (${monthsToRun[0]} → ${monthsToRun[monthsToRun.length - 1]}).${extraWarning}`,
-    backupOnly ? 'Sauvegarder' : 'Archiver et purger',
+    backupOnly ? t('confirmBtnBackup') : t('confirmBtnPurge'),
     !backupOnly
   );
   if (!confirmed) return;
@@ -297,7 +327,11 @@ runArchiveBtn.addEventListener('click', async () => {
 
   try {
     for (const monthKey of monthsToRun) {
-      scanProgressLabel.textContent = `Archivage de ${monthKey} (${processed + 1}/${monthsToRun.length})…`;
+      scanProgressLabel.textContent = t('archivingProgress', {
+        month: monthKey,
+        current: processed + 1,
+        total: monthsToRun.length
+      });
       scanProgressFill.style.width = `${Math.round((processed / monthsToRun.length) * 100)}%`;
 
       const res = await archiveSingleMonth(monthKey, {
@@ -315,26 +349,29 @@ runArchiveBtn.addEventListener('click', async () => {
     }
 
     scanProgressFill.style.width = '100%';
-    scanProgressLabel.textContent = `Archivage terminé (${processed} mois).`;
+    scanProgressLabel.textContent = t('archivingDoneLabel', { count: processed });
 
     archiveResultNotice.classList.remove('hidden');
     archiveResultNotice.classList.add('notice-ok');
     archiveResultNotice.textContent = backupOnly
-      ? `Sauvegarde terminée : ${processed} mois, ${numFmt.format(totalVisits)} visites enregistrées dans IndexedDB.`
-      : `Archivage terminé : ${processed} mois (${numFmt.format(totalVisits)} visites sur ${numFmt.format(totalUrls)} URL) archivés et retirés de Vivaldi. Astuce : pour réduire la taille du fichier History sur disque, fermez Vivaldi et lancez « sqlite3 History "VACUUM;" » après sauvegarde.`;
+      ? t('archivingSuccessBackup', { months: processed, visits: numFmt.format(totalVisits) })
+      : t('archivingSuccessPurge', {
+          months: processed,
+          visits: numFmt.format(totalVisits),
+          urls: numFmt.format(totalUrls)
+        });
 
     await refreshGlobalState();
-    renderActiveMonthsTable();
   } catch (err) {
     archiveResultNotice.classList.remove('hidden', 'notice-ok');
-    archiveResultNotice.textContent = `Erreur pendant l’archivage : ${err.message}`;
+    archiveResultNotice.textContent = t('archivingError', { error: err.message });
   } finally {
     scanBtn.disabled = false;
     updateSelectionControls();
   }
 });
 
-// ---------------- TAB 2: CONSULTER ----------------
+// ---------------- TAB 2: VIEWER ----------------
 const monthSidebarList = document.getElementById('monthSidebarList');
 const searchInput = document.getElementById('searchInput');
 const sortSelect = document.getElementById('sortSelect');
@@ -345,20 +382,24 @@ const viewerEntries = document.getElementById('viewerEntries');
 const loadMoreBtn = document.getElementById('loadMoreBtn');
 
 function renderSidebarMonths(metas) {
+  const numFmt = getNumFmt();
+  const locale = getIntlLocale();
   monthSidebarList.textContent = '';
+
   if (metas.length === 0) {
-    monthSidebarList.textContent = 'Aucune archive enregistrée.';
+    monthSidebarList.textContent = t('viewerSidebarEmpty');
     return;
   }
 
   const allBtn = document.createElement('button');
   allBtn.type = 'button';
   allBtn.className = `month-nav-btn ${currentViewerScope === 'ALL' ? 'active' : ''}`;
-  allBtn.innerHTML = '<span>Toutes les archives</span>';
+  const allLabel = document.createElement('span');
+  allLabel.textContent = t('viewerAllArchives');
   const allCount = document.createElement('span');
   allCount.className = 'muted small';
   allCount.textContent = numFmt.format(metas.reduce((s, m) => s + m.visitCount, 0));
-  allBtn.appendChild(allCount);
+  allBtn.append(allLabel, allCount);
   allBtn.addEventListener('click', () => selectViewerScope('ALL'));
   monthSidebarList.appendChild(allBtn);
 
@@ -371,7 +412,7 @@ function renderSidebarMonths(metas) {
   for (const [year, items] of byYear.entries()) {
     const yrHeader = document.createElement('div');
     yrHeader.className = 'year-group-title';
-    yrHeader.textContent = `${year} (${items.length} mois)`;
+    yrHeader.textContent = t('viewerYearGroup', { year, count: items.length });
     monthSidebarList.appendChild(yrHeader);
 
     for (const m of items) {
@@ -380,7 +421,7 @@ function renderSidebarMonths(metas) {
       btn.className = `month-nav-btn ${currentViewerScope === m.month ? 'active' : ''}`;
 
       const lbl = document.createElement('span');
-      lbl.textContent = formatMonthLabel(m.month);
+      lbl.textContent = formatMonthLabel(m.month, locale);
 
       const cnt = document.createElement('span');
       cnt.className = 'muted small';
@@ -406,6 +447,7 @@ async function selectViewerScope(scope) {
 }
 
 function renderEntryNode(entry) {
+  const locale = getIntlLocale();
   const item = document.createElement('div');
   item.className = 'entry-item';
 
@@ -439,14 +481,16 @@ function renderEntryNode(entry) {
   meta.className = 'entry-meta';
 
   const domainSpan = document.createElement('span');
-  domainSpan.textContent = entry.domain || 'inconnu';
+  domainSpan.textContent = entry.domain || t('unknownDomain');
 
   const dateSpan = document.createElement('span');
-  dateSpan.textContent = `Dernière visite : ${new Date(entry.lastVisitTime).toLocaleString('fr-FR')}`;
+  dateSpan.textContent = t('entryLastVisit', {
+    date: new Date(entry.lastVisitTime).toLocaleString(locale)
+  });
 
   const visitsBadge = document.createElement('span');
   visitsBadge.className = 'badge badge-muted';
-  visitsBadge.textContent = `${entry.visitCount} visite(s)`;
+  visitsBadge.textContent = t('entryVisitCount', { count: entry.visitCount });
 
   meta.append(domainSpan, dateSpan, visitsBadge);
   if (currentViewerScope === 'ALL' && entry.month) {
@@ -460,7 +504,7 @@ function renderEntryNode(entry) {
   const detailsBtn = document.createElement('button');
   detailsBtn.type = 'button';
   detailsBtn.className = 'btn btn-sm';
-  detailsBtn.textContent = 'Horaires';
+  detailsBtn.textContent = t('entryTimesBtn');
 
   const detailsBox = document.createElement('div');
   detailsBox.className = 'visit-details hidden';
@@ -471,7 +515,7 @@ function renderEntryNode(entry) {
       const list = [...(entry.visits || [])].sort((a, b) => b.visitTime - a.visitTime);
       for (const v of list) {
         const line = document.createElement('div');
-        const ts = new Date(v.visitTime).toLocaleString('fr-FR');
+        const ts = new Date(v.visitTime).toLocaleString(locale);
         line.textContent = v.transition ? `${ts} (${v.transition})` : ts;
         detailsBox.appendChild(line);
       }
@@ -484,6 +528,9 @@ function renderEntryNode(entry) {
 }
 
 async function loadViewerResults(append) {
+  const numFmt = getNumFmt();
+  const locale = getIntlLocale();
+
   if (!append) {
     viewerOffset = 0;
     viewerEntries.textContent = '';
@@ -499,14 +546,19 @@ async function loadViewerResults(append) {
 
   if (!append) {
     const scopeLabel =
-      currentViewerScope === 'ALL' ? 'toutes les archives' : formatMonthLabel(currentViewerScope);
-    viewerSummary.textContent = `${numFmt.format(res.totalMatches)} URL trouvée(s) dans ${scopeLabel}.`;
+      currentViewerScope === 'ALL'
+        ? t('viewerAllArchives').toLowerCase()
+        : formatMonthLabel(currentViewerScope, locale);
+    viewerSummary.textContent = t('viewerSummary', {
+      count: numFmt.format(res.totalMatches),
+      scope: scopeLabel
+    });
   }
 
   if (res.items.length === 0 && !append) {
     const empty = document.createElement('div');
     empty.className = 'muted';
-    empty.textContent = 'Aucun résultat pour cette recherche.';
+    empty.textContent = t('viewerNoResults');
     viewerEntries.appendChild(empty);
   } else {
     const frag = document.createDocumentFragment();
@@ -544,9 +596,12 @@ exportSelectedMonthBtn.addEventListener('click', async () => {
 deleteSelectedMonthBtn.addEventListener('click', async () => {
   if (currentViewerScope === 'ALL') return;
   const ok = await askConfirmation(
-    'Supprimer cette archive',
-    `Voulez-vous supprimer définitivement l’archive IndexedDB de ${formatMonthLabel(currentViewerScope)} (${currentViewerScope}) ? Pensez à l’avoir exportée en JSON si nécessaire.`,
-    'Supprimer',
+    t('confirmDeleteTitle'),
+    t('confirmDeleteBody', {
+      label: formatMonthLabel(currentViewerScope),
+      month: currentViewerScope
+    }),
+    t('deleteBtn'),
     true
   );
   if (!ok) return;
@@ -566,12 +621,13 @@ const runExportBtn = document.getElementById('runExportBtn');
 const exportResultNotice = document.getElementById('exportResultNotice');
 
 function renderExportScopes(metas) {
+  const locale = getIntlLocale();
   const prev = exportScopeSelect.value;
   exportScopeSelect.textContent = '';
 
   const optAll = document.createElement('option');
   optAll.value = 'ALL';
-  optAll.textContent = `Toutes les archives (${metas.length} mois)`;
+  optAll.textContent = t('exportAllOption', { count: metas.length });
   exportScopeSelect.appendChild(optAll);
 
   const years = Array.from(new Set(metas.map((m) => m.year))).sort((a, b) => b - a);
@@ -579,14 +635,14 @@ function renderExportScopes(metas) {
     const count = metas.filter((m) => m.year === yr).length;
     const opt = document.createElement('option');
     opt.value = `YEAR:${yr}`;
-    opt.textContent = `Année ${yr} (${count} mois)`;
+    opt.textContent = t('exportYearOption', { year: yr, count });
     exportScopeSelect.appendChild(opt);
   }
 
   for (const m of metas) {
     const opt = document.createElement('option');
     opt.value = m.month;
-    opt.textContent = `${m.month} — ${formatMonthLabel(m.month)}`;
+    opt.textContent = `${m.month} — ${formatMonthLabel(m.month, locale)}`;
     exportScopeSelect.appendChild(opt);
   }
 
@@ -600,7 +656,7 @@ async function handleImportFileList(fileList) {
   if (files.length === 0) return;
 
   importResultNotice.classList.remove('hidden', 'notice-ok');
-  importResultNotice.textContent = `Importation de ${files.length} fichier(s)…`;
+  importResultNotice.textContent = t('importingCount', { count: files.length });
 
   const payloads = await Promise.all(
     files.map(async (f) => ({ name: f.name, text: await f.text() }))
@@ -612,9 +668,13 @@ async function handleImportFileList(fileList) {
 
   if (errors.length === 0) {
     importResultNotice.classList.add('notice-ok');
-    importResultNotice.textContent = `Import réussi : ${importedMonths.length} archive(s) mensuelle(s) fusionnée(s) dans IndexedDB.`;
+    importResultNotice.textContent = t('importSuccess', { count: importedMonths.length });
   } else {
-    importResultNotice.textContent = `Import terminé avec ${errors.length} erreur(s) (${importedMonths.length} réussie(s)) : ${errors.join(' | ')}`;
+    importResultNotice.textContent = t('importPartialError', {
+      errors: errors.length,
+      ok: importedMonths.length,
+      details: errors.join(' | ')
+    });
   }
 }
 
@@ -646,7 +706,7 @@ runExportBtn.addEventListener('click', async () => {
 
   if (scope === 'ALL') {
     monthKeys = metas.map((m) => m.month);
-    bundleName = 'history-archive-complet.json';
+    bundleName = 'history-archive-all.json';
   } else if (scope.startsWith('YEAR:')) {
     const yr = Number(scope.slice(5));
     monthKeys = metas.filter((m) => m.year === yr).map((m) => m.month);
@@ -657,7 +717,7 @@ runExportBtn.addEventListener('click', async () => {
 
   exportResultNotice.classList.remove('hidden', 'notice-ok');
   if (monthKeys.length === 0) {
-    exportResultNotice.textContent = 'Aucune archive à exporter pour ce périmètre.';
+    exportResultNotice.textContent = t('exportEmptyNotice');
     return;
   }
 
@@ -668,10 +728,10 @@ runExportBtn.addEventListener('click', async () => {
   });
 
   exportResultNotice.classList.add('notice-ok');
-  exportResultNotice.textContent = `${count} fichier(s) JSON téléchargé(s).`;
+  exportResultNotice.textContent = t('exportDoneNotice', { count });
 });
 
-// ---------------- TAB 4: AUTOMATIQUE ----------------
+// ---------------- TAB 4: AUTO-ARCHIVE ----------------
 const autoEnabledInput = document.getElementById('autoEnabledInput');
 const autoKeepMonthsInput = document.getElementById('autoKeepMonthsInput');
 const autoCutoffPreview = document.getElementById('autoCutoffPreview');
@@ -682,27 +742,42 @@ const autoSaveNotice = document.getElementById('autoSaveNotice');
 const autoLastRunBox = document.getElementById('autoLastRunBox');
 
 function updateCutoffPreview() {
+  const locale = getIntlLocale();
   const keep = Math.max(1, Number(autoKeepMonthsInput.value) || 6);
   const cutoff = getCutoffMonthKey(keep, new Date());
-  autoCutoffPreview.textContent = `Avec ce réglage aujourd’hui, tout mois antérieur à ${formatMonthLabel(cutoff)} (${cutoff}) sera archivé automatiquement.`;
+  autoCutoffPreview.textContent = t('autoCutoffPreview', {
+    label: formatMonthLabel(cutoff, locale),
+    month: cutoff
+  });
 }
 
 async function loadAutoSettingsUi() {
+  const numFmt = getNumFmt();
+  const locale = getIntlLocale();
   const s = await getSettings();
+
   autoEnabledInput.checked = Boolean(s.autoArchiveEnabled);
   autoKeepMonthsInput.value = String(s.keepMonths || 6);
   autoExportJsonInput.checked = Boolean(s.autoExportJson);
   updateCutoffPreview();
 
   if (s.lastAutoRunAt) {
-    const dt = new Date(s.lastAutoRunAt).toLocaleString('fr-FR');
+    const dt = new Date(s.lastAutoRunAt).toLocaleString(locale);
     if (s.lastAutoStatus?.ok) {
-      autoLastRunBox.textContent = `Dernière exécution (${dt}) : ${s.lastAutoStatus.monthsArchived} mois archivé(s), ${numFmt.format(s.lastAutoStatus.visitsArchived || 0)} visites (seuil < ${s.lastAutoStatus.cutoffMonth}).`;
+      autoLastRunBox.textContent = t('autoLastRunBoxOk', {
+        date: dt,
+        months: s.lastAutoStatus.monthsArchived,
+        visits: numFmt.format(s.lastAutoStatus.visitsArchived || 0),
+        cutoff: s.lastAutoStatus.cutoffMonth
+      });
     } else if (s.lastAutoStatus?.error) {
-      autoLastRunBox.textContent = `Dernière exécution (${dt}) en erreur : ${s.lastAutoStatus.error}`;
+      autoLastRunBox.textContent = t('autoLastRunBoxErr', {
+        date: dt,
+        error: s.lastAutoStatus.error
+      });
     }
   } else {
-    autoLastRunBox.textContent = 'Aucune exécution automatique enregistrée pour le moment.';
+    autoLastRunBox.textContent = t('autoLastRunBoxNone');
   }
 }
 
@@ -726,14 +801,14 @@ saveAutoSettingsBtn.addEventListener('click', async () => {
 
   autoSaveNotice.classList.remove('hidden');
   autoSaveNotice.classList.add('notice-ok');
-  autoSaveNotice.textContent = 'Réglages enregistrés et planification mise à jour.';
+  autoSaveNotice.textContent = t('settingsSavedNotice');
   await loadAutoSettingsUi();
 });
 
 triggerAutoCycleBtn.addEventListener('click', async () => {
   triggerAutoCycleBtn.disabled = true;
   autoSaveNotice.classList.remove('hidden', 'notice-ok');
-  autoSaveNotice.textContent = 'Exécution du cycle automatique en cours…';
+  autoSaveNotice.textContent = t('autoCycleRunning');
 
   try {
     await saveSettings({
@@ -742,24 +817,40 @@ triggerAutoCycleBtn.addEventListener('click', async () => {
       autoExportJson: autoExportJsonInput.checked
     });
     const resp = await chrome.runtime.sendMessage({ type: 'RUN_AUTO_ARCHIVE_NOW' });
-    if (!resp?.ok) throw new Error(resp?.error || 'Erreur inconnue');
+    if (!resp?.ok) throw new Error(resp?.error || t('errUnknown'));
 
     const n = resp.result?.archived?.length || 0;
     autoSaveNotice.classList.add('notice-ok');
     autoSaveNotice.textContent =
       n > 0
-        ? `Cycle terminé : ${n} mois archivé(s) et purgé(s) de Vivaldi.`
-        : `Cycle terminé : aucun mois actif antérieur à ${formatMonthLabel(resp.result.cutoffMonth)}.`;
+        ? t('autoCycleDoneArchived', { count: n })
+        : t('autoCycleDoneNone', { cutoff: formatMonthLabel(resp.result.cutoffMonth) });
     await refreshGlobalState();
     await loadAutoSettingsUi();
   } catch (err) {
-    autoSaveNotice.textContent = `Erreur : ${err.message}`;
+    autoSaveNotice.textContent = t('popupErrorPrefix', { error: err.message });
   } finally {
     triggerAutoCycleBtn.disabled = false;
   }
 });
 
+langSelect.addEventListener('change', async () => {
+  const pref = langSelect.value;
+  await saveSettings({ language: pref });
+  setActiveLanguage(pref);
+  applyStaticAndPresetTranslations();
+  await refreshGlobalState();
+  await loadViewerResults(false);
+  await loadAutoSettingsUi();
+});
+
 // Boot
-Promise.all([refreshGlobalState(), loadViewerResults(false), loadAutoSettingsUi()]).catch((err) => {
+(async () => {
+  const settings = await getSettings();
+  langSelect.value = settings.language || 'auto';
+  setActiveLanguage(settings.language);
+  applyStaticAndPresetTranslations();
+  await Promise.all([refreshGlobalState(), loadViewerResults(false), loadAutoSettingsUi()]);
+})().catch((err) => {
   console.error(err);
 });

@@ -2,6 +2,8 @@
  * Utilities for YYYY-MM month keys, local time boundaries, and retention cutoffs.
  */
 
+import { getIntlLocale, t } from './i18n.js';
+
 const MONTH_KEY_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 /**
@@ -33,7 +35,7 @@ export function isValidMonthKey(monthKey) {
 export function parseMonthKey(monthKey) {
   const match = typeof monthKey === 'string' ? MONTH_KEY_RE.exec(monthKey) : null;
   if (!match) {
-    throw new Error(`Clé de mois invalide : ${String(monthKey)}`);
+    throw new Error(t('errInvalidMonthKey', { value: String(monthKey) }));
   }
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
@@ -81,7 +83,7 @@ export function getCutoffMonthKey(keepMonths, now = new Date()) {
  * @param {string} [locale]
  * @returns {string}
  */
-export function formatMonthLabel(monthKey, locale = 'fr-FR') {
+export function formatMonthLabel(monthKey, locale = getIntlLocale()) {
   const { year, monthIndex } = parseMonthKey(monthKey);
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
     new Date(year, monthIndex, 1)
@@ -96,8 +98,8 @@ export function formatMonthLabel(monthKey, locale = 'fr-FR') {
 export function extractDomain(url) {
   try {
     const parsed = new URL(url);
-    return parsed.hostname || parsed.protocol.replace(/:$/, '') || 'inconnu';
+    return parsed.hostname || parsed.protocol.replace(/:$/, '') || t('unknownDomain');
   } catch {
-    return 'inconnu';
+    return t('unknownDomain');
   }
 }

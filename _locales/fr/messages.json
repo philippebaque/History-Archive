@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "History Archive"
+  },
+  "extDescription": {
+    "message": "Archivez votre historique Vivaldi par mois dans IndexedDB et fichiers JSON avec archivage automatique mensuel."
+  }
+}

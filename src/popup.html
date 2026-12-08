@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,37 +12,37 @@
         <img src="../icons/icon48.png" alt="Logo" />
         <span>History Archive</span>
       </div>
-      <span id="autoBadge" class="badge badge-muted">Auto : Inactif</span>
+      <span id="autoBadge" class="badge badge-muted" data-i18n="popupAutoOff">Auto: Off</span>
     </div>
 
     <div class="stat-grid">
       <div class="stat-box">
         <div class="value" id="statMonths">-</div>
-        <div class="label">Mois archivés</div>
+        <div class="label" data-i18n="popupMonthsArchived">Archived months</div>
       </div>
       <div class="stat-box">
         <div class="value" id="statUrls">-</div>
-        <div class="label">URL</div>
+        <div class="label" data-i18n="popupUrls">URLs</div>
       </div>
       <div class="stat-box">
         <div class="value" id="statVisits">-</div>
-        <div class="label">Visites</div>
+        <div class="label" data-i18n="popupVisits">Visits</div>
       </div>
     </div>
 
     <div class="card small">
-      <div id="autoSummary" class="muted">Chargement…</div>
+      <div id="autoSummary" class="muted" data-i18n="popupLoading">Loading…</div>
       <div id="lastRunInfo" class="muted" style="margin-top: 4px"></div>
     </div>
 
     <div id="statusMsg" class="notice small hidden"></div>
 
     <div class="popup-actions">
-      <button id="openAppBtn" class="btn btn-primary" type="button">
-        Ouvrir le gestionnaire &amp; les archives
+      <button id="openAppBtn" class="btn btn-primary" type="button" data-i18n="popupOpenApp">
+        Open manager &amp; archives
       </button>
-      <button id="runAutoNowBtn" class="btn" type="button">
-        Lancer l’archivage auto maintenant
+      <button id="runAutoNowBtn" class="btn" type="button" data-i18n="popupRunAutoNow">
+        Run auto-archive now
       </button>
     </div>
 

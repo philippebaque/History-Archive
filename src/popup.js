@@ -1,8 +1,7 @@
 import { formatMonthLabel, getCutoffMonthKey } from './lib/date-utils.js';
 import { getGlobalArchiveStats } from './lib/db.js';
 import { getSettings } from './lib/history-service.js';
-
-const numberFmt = new Intl.NumberFormat('fr-FR');
+import { applyDomTranslations, getIntlLocale, setActiveLanguage, t } from './lib/i18n.js';
 
 const autoBadge = document.getElementById('autoBadge');
 const statMonths = document.getElementById('statMonths');
@@ -16,31 +15,45 @@ const runAutoNowBtn = document.getElementById('runAutoNowBtn');
 
 async function refresh() {
   const [stats, settings] = await Promise.all([getGlobalArchiveStats(), getSettings()]);
+  setActiveLanguage(settings.language);
+  applyDomTranslations();
+
+  const locale = getIntlLocale();
+  const numberFmt = new Intl.NumberFormat(locale);
 
   statMonths.textContent = numberFmt.format(stats.monthCount);
   statUrls.textContent = numberFmt.format(stats.urlCount);
   statVisits.textContent = numberFmt.format(stats.visitCount);
 
   if (settings.autoArchiveEnabled) {
-    autoBadge.textContent = 'Auto : Actif';
+    autoBadge.textContent = t('popupAutoOn');
     autoBadge.className = 'badge badge-ok';
     const cutoff = getCutoffMonthKey(settings.keepMonths, new Date());
-    autoSummary.textContent = `Conservation : ${settings.keepMonths} mois récents (archivage avant ${formatMonthLabel(cutoff)}).`;
+    autoSummary.textContent = t('popupAutoSummaryOn', {
+      months: settings.keepMonths,
+      cutoff: formatMonthLabel(cutoff, locale)
+    });
   } else {
-    autoBadge.textContent = 'Auto : Inactif';
+    autoBadge.textContent = t('popupAutoOff');
     autoBadge.className = 'badge badge-muted';
-    autoSummary.textContent = 'L’archivage automatique mensuel est désactivé.';
+    autoSummary.textContent = t('popupAutoSummaryOff');
   }
 
   if (settings.lastAutoRunAt) {
-    const dt = new Date(settings.lastAutoRunAt).toLocaleString('fr-FR');
+    const dt = new Date(settings.lastAutoRunAt).toLocaleString(locale);
     if (settings.lastAutoStatus?.ok) {
-      lastRunInfo.textContent = `Dernier cycle (${dt}) : ${settings.lastAutoStatus.monthsArchived} mois archivé(s).`;
+      lastRunInfo.textContent = t('popupLastRunOk', {
+        date: dt,
+        count: settings.lastAutoStatus.monthsArchived
+      });
     } else if (settings.lastAutoStatus?.error) {
-      lastRunInfo.textContent = `Dernier cycle (${dt}) en erreur : ${settings.lastAutoStatus.error}`;
+      lastRunInfo.textContent = t('popupLastRunErr', {
+        date: dt,
+        error: settings.lastAutoStatus.error
+      });
     }
   } else {
-    lastRunInfo.textContent = 'Aucun cycle automatique exécuté pour le moment.';
+    lastRunInfo.textContent = t('popupLastRunNone');
   }
 }
 
@@ -61,28 +74,29 @@ openAppBtn.addEventListener('click', async () => {
 runAutoNowBtn.addEventListener('click', async () => {
   runAutoNowBtn.disabled = true;
   statusMsg.classList.remove('hidden', 'notice-ok');
-  statusMsg.textContent = 'Archivage en cours…';
+  statusMsg.textContent = t('popupRunning');
 
   try {
     const response = await chrome.runtime.sendMessage({ type: 'RUN_AUTO_ARCHIVE_NOW' });
     if (!response?.ok) {
-      throw new Error(response?.error || 'Erreur inconnue');
+      throw new Error(response?.error || t('errUnknown'));
     }
     const count = response.result?.archived?.length || 0;
     statusMsg.classList.add('notice-ok');
     statusMsg.textContent =
       count > 0
-        ? `Terminé : ${count} mois archivé(s).`
-        : `Aucun mois antérieur à ${formatMonthLabel(response.result.cutoffMonth)} à archiver.`;
+        ? t('popupDoneArchived', { count })
+        : t('popupDoneNone', { cutoff: formatMonthLabel(response.result.cutoffMonth) });
     await refresh();
   } catch (err) {
-    statusMsg.textContent = `Erreur : ${err.message}`;
+    statusMsg.textContent = t('popupErrorPrefix', { error: err.message });
   } finally {
     runAutoNowBtn.disabled = false;
   }
 });
 
 refresh().catch((err) => {
+  applyDomTranslations();
   statusMsg.classList.remove('hidden');
-  statusMsg.textContent = `Erreur de chargement : ${err.message}`;
+  statusMsg.textContent = t('popupLoadError', { error: err.message });
 });

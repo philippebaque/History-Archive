@@ -4,6 +4,7 @@ import {
   mergeArchiveEntries
 } from './archive-format.js';
 import { isValidMonthKey } from './date-utils.js';
+import { t } from './i18n.js';
 
 const DB_NAME = 'HistoryArchiveDB';
 const DB_VERSION = 1;
@@ -44,7 +45,7 @@ export function openDb() {
 
     req.onerror = () => {
       dbPromise = null;
-      reject(req.error || new Error('Impossible d’ouvrir IndexedDB.'));
+      reject(req.error || new Error(t('errOpenIndexedDb')));
     };
   });
 
@@ -61,8 +62,8 @@ function requestToPromise(request) {
 function transactionDone(tx) {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('Erreur de transaction IndexedDB.'));
-    tx.onabort = () => reject(tx.error || new Error('Transaction IndexedDB annulée.'));
+    tx.onerror = () => reject(tx.error || new Error(t('errTxIndexedDb')));
+    tx.onabort = () => reject(tx.error || new Error(t('errTxAbortIndexedDb')));
   });
 }
 
@@ -106,7 +107,7 @@ export async function getGlobalArchiveStats() {
  */
 export async function getMonthArchive(monthKey) {
   if (!isValidMonthKey(monthKey)) {
-    throw new Error(`Clé de mois invalide : ${String(monthKey)}`);
+    throw new Error(t('errInvalidMonthKey', { value: String(monthKey) }));
   }
   const db = await openDb();
   const tx = db.transaction(STORE_MONTHS, 'readonly');
@@ -123,7 +124,7 @@ export async function getMonthArchive(monthKey) {
  */
 export async function upsertMonthArchive(monthKey, incomingEntries, options = {}) {
   if (!isValidMonthKey(monthKey)) {
-    throw new Error(`Clé de mois invalide : ${String(monthKey)}`);
+    throw new Error(t('errInvalidMonthKey', { value: String(monthKey) }));
   }
   const mode = options.mode === 'replace' ? 'replace' : 'merge';
   const db = await openDb();

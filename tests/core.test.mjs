@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -16,6 +17,7 @@ import {
   shiftMonthKey,
   toMonthKey
 } from '../src/lib/date-utils.js';
+import { setActiveLanguage, TRANSLATIONS, t } from '../src/lib/i18n.js';
 
 test('date-utils: month parsing, shifting and boundaries', () => {
   assert.equal(isValidMonthKey('2024-05'), true);
@@ -44,6 +46,9 @@ test('date-utils: getCutoffMonthKey protects current month', () => {
 test('date-utils: extractDomain handles http and special schemes', () => {
   assert.equal(extractDomain('https://vivaldi.com/blog/'), 'vivaldi.com');
   assert.equal(extractDomain('vivaldi://history/'), 'history');
+  setActiveLanguage('en');
+  assert.equal(extractDomain('not-a-url'), 'unknown');
+  setActiveLanguage('fr');
   assert.equal(extractDomain('not-a-url'), 'inconnu');
 });
 
@@ -104,8 +109,34 @@ test('archive-format: parseAndValidateImportJson supports single, bundle and rej
   const parsedBundle = parseAndValidateImportJson(JSON.stringify(bundle));
   assert.equal(parsedBundle.length, 1);
 
+  setActiveLanguage('fr');
   assert.throws(() => parseAndValidateImportJson('{invalid'), /JSON invalide/);
   assert.throws(() => parseAndValidateImportJson('{"foo": 1}'), /Format JSON non reconnu/);
+
+  setActiveLanguage('en');
+  assert.throws(() => parseAndValidateImportJson('{invalid'), /Invalid JSON/);
+  assert.throws(() => parseAndValidateImportJson('{"foo": 1}'), /Unrecognized JSON format/);
+});
+
+test('i18n: EN and FR dictionaries have identical keys and cover all HTML data-i18n attributes', () => {
+  const enKeys = Object.keys(TRANSLATIONS.en).sort();
+  const frKeys = Object.keys(TRANSLATIONS.fr).sort();
+  assert.deepEqual(enKeys, frKeys);
+
+  for (const htmlFile of ['src/app.html', 'src/popup.html']) {
+    const html = fs.readFileSync(new URL(`../${htmlFile}`, import.meta.url), 'utf8');
+    const matches = html.matchAll(/data-i18n(?:-placeholder)?="([^"]+)"/g);
+    for (const m of matches) {
+      const key = m[1];
+      assert.ok(key in TRANSLATIONS.en, `Missing EN key in ${htmlFile}: ${key}`);
+      assert.ok(key in TRANSLATIONS.fr, `Missing FR key in ${htmlFile}: ${key}`);
+    }
+  }
+
+  setActiveLanguage('en');
+  assert.equal(t('tabArchive'), 'Scan & Archive');
+  setActiveLanguage('fr');
+  assert.equal(t('tabArchive'), 'Scanner & Archiver');
 });
 
 test('archive-format: utf8ToDataUrl preserves accents and unicode', () => {

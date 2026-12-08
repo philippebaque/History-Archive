@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>History Archive — Gestionnaire Vivaldi</title>
+    <title>History Archive</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -13,63 +13,68 @@
           <img src="../icons/icon48.png" alt="Logo" />
           <div>
             <h1>History Archive</h1>
-            <div class="muted small">Archivage mensuel &amp; consultation hors-ligne pour Vivaldi</div>
+            <div class="muted small" data-i18n="appSubtitle">
+              Monthly archiving &amp; offline browsing for Vivaldi
+            </div>
           </div>
         </div>
         <div class="header-stats">
-          <div class="pill-stat"><strong id="hdrMonths">0</strong> mois archivés</div>
-          <div class="pill-stat"><strong id="hdrUrls">0</strong> URL</div>
-          <div class="pill-stat"><strong id="hdrVisits">0</strong> visites</div>
-          <div class="pill-stat">Taille estimée : <strong id="hdrBytes">0 o</strong></div>
+          <div class="pill-stat"><strong id="hdrMonths">0</strong> <span data-i18n="hdrMonthsLabel">archived months</span></div>
+          <div class="pill-stat"><strong id="hdrUrls">0</strong> <span data-i18n="hdrUrlsLabel">URLs</span></div>
+          <div class="pill-stat"><strong id="hdrVisits">0</strong> <span data-i18n="hdrVisitsLabel">visits</span></div>
+          <div class="pill-stat"><span data-i18n="hdrEstimatedSize">Estimated size:</span> <strong id="hdrBytes">0 B</strong></div>
+          <select id="langSelect" class="select" aria-label="Language">
+            <option value="auto" data-i18n="langAuto">Auto</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
         </div>
       </header>
 
       <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="archive" type="button">Scanner &amp; Archiver</button>
-        <button class="tab-btn" data-tab="viewer" type="button">Consulter les archives</button>
-        <button class="tab-btn" data-tab="io" type="button">Import / Export JSON</button>
-        <button class="tab-btn" data-tab="auto" type="button">Archivage automatique</button>
+        <button class="tab-btn active" data-tab="archive" type="button" data-i18n="tabArchive">Scan &amp; Archive</button>
+        <button class="tab-btn" data-tab="viewer" type="button" data-i18n="tabViewer">Browse Archives</button>
+        <button class="tab-btn" data-tab="io" type="button" data-i18n="tabIo">JSON Import / Export</button>
+        <button class="tab-btn" data-tab="auto" type="button" data-i18n="tabAuto">Auto-Archive</button>
       </nav>
 
-      <!-- TAB 1: SCANNER & ARCHIVER -->
+      <!-- TAB 1: SCAN & ARCHIVE -->
       <section id="tab-archive" class="tab-panel active">
         <div class="card">
           <div class="toolbar">
-            <button id="scanBtn" class="btn btn-primary" type="button">
-              Scanner l’historique actif de Vivaldi
+            <button id="scanBtn" class="btn btn-primary" type="button" data-i18n="scanBtn">
+              Scan active Vivaldi history
             </button>
-            <button id="presetBeforeYearBtn" class="btn btn-sm" type="button" disabled>
-              Avant l’année en cours
+            <button id="presetBeforeYearBtn" class="btn btn-sm" type="button" disabled data-i18n="presetBeforeYear">
+              Before current year
             </button>
-            <button id="presetOlder6Btn" class="btn btn-sm" type="button" disabled>
-              Plus vieux que 6 mois
+            <button id="presetOlder6Btn" class="btn btn-sm" type="button" disabled data-i18n="presetOlder6">
+              Older than 6 months
             </button>
-            <button id="presetOlder12Btn" class="btn btn-sm" type="button" disabled>
-              Plus vieux que 12 mois
+            <button id="presetOlder12Btn" class="btn btn-sm" type="button" disabled data-i18n="presetOlder12">
+              Older than 12 months
             </button>
-            <button id="presetClearBtn" class="btn btn-sm" type="button" disabled>
-              Tout désélectionner
+            <button id="presetClearBtn" class="btn btn-sm" type="button" disabled data-i18n="presetClear">
+              Clear selection
             </button>
           </div>
 
           <div id="scanProgressWrap" class="progress-wrap hidden">
-            <div id="scanProgressLabel" class="small muted">Analyse…</div>
+            <div id="scanProgressLabel" class="small muted"></div>
             <div class="progress-bar"><div id="scanProgressFill" class="progress-fill"></div></div>
           </div>
 
           <div id="archiveOptionsBar" class="toolbar hidden" style="margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border)">
             <label class="checkbox-row">
               <input type="checkbox" id="optExportJson" checked />
-              <span>Télécharger aussi un fichier JSON par mois</span>
+              <span data-i18n="optExportJson">Also download a JSON file for each archived month</span>
             </label>
             <label class="checkbox-row">
               <input type="checkbox" id="optBackupOnly" />
-              <span>Mode sauvegarde seule (ne pas supprimer de Vivaldi)</span>
+              <span data-i18n="optBackupOnly">Backup-only mode (do not delete from Vivaldi)</span>
             </label>
             <div style="flex: 1"></div>
-            <button id="runArchiveBtn" class="btn btn-primary" type="button" disabled>
-              Archiver la sélection (<span id="selectedCount">0</span> mois)
-            </button>
+            <button id="runArchiveBtn" class="btn btn-primary" type="button" disabled></button>
           </div>
 
           <div id="archiveResultNotice" class="notice hidden"></div>
@@ -79,29 +84,23 @@
               <thead>
                 <tr>
                   <th style="width: 38px"><input type="checkbox" id="selectAllMonths" disabled /></th>
-                  <th>Mois</th>
-                  <th>URL actives dans Vivaldi</th>
-                  <th>Statut dans IndexedDB</th>
+                  <th data-i18n="thMonth">Month</th>
+                  <th data-i18n="thActiveUrls">Active URLs in Vivaldi</th>
+                  <th data-i18n="thIdbStatus">IndexedDB status</th>
                 </tr>
               </thead>
-              <tbody id="activeMonthsBody">
-                <tr>
-                  <td colspan="4" class="muted">
-                    Cliquez sur « Scanner l’historique actif de Vivaldi » pour lister vos mois disponibles.
-                  </td>
-                </tr>
-              </tbody>
+              <tbody id="activeMonthsBody"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: CONSULTER -->
+      <!-- TAB 2: VIEWER -->
       <section id="tab-viewer" class="tab-panel">
         <div class="viewer-layout">
           <aside class="card month-sidebar">
-            <div style="font-weight: 700; margin-bottom: 8px">Périodes archivées</div>
-            <div id="monthSidebarList" class="small muted">Aucune archive.</div>
+            <div style="font-weight: 700; margin-bottom: 8px" data-i18n="viewerSidebarTitle">Archived periods</div>
+            <div id="monthSidebarList" class="small muted"></div>
           </aside>
 
           <div class="card">
@@ -110,26 +109,27 @@
                 id="searchInput"
                 class="input input-grow"
                 type="search"
-                placeholder="Rechercher par titre, URL ou domaine…"
+                data-i18n-placeholder="searchPlaceholder"
+                placeholder="Search by title, URL or domain…"
               />
               <select id="sortSelect" class="select">
-                <option value="recent">Plus récent</option>
-                <option value="oldest">Plus ancien</option>
-                <option value="visits">Plus visité</option>
+                <option value="recent" data-i18n="sortRecent">Most recent</option>
+                <option value="oldest" data-i18n="sortOldest">Oldest</option>
+                <option value="visits" data-i18n="sortVisits">Most visited</option>
               </select>
-              <button id="exportSelectedMonthBtn" class="btn btn-sm hidden" type="button">
-                Exporter ce mois (JSON)
+              <button id="exportSelectedMonthBtn" class="btn btn-sm hidden" type="button" data-i18n="exportMonthBtn">
+                Export this month (JSON)
               </button>
-              <button id="deleteSelectedMonthBtn" class="btn btn-danger btn-sm hidden" type="button">
-                Supprimer l’archive
+              <button id="deleteSelectedMonthBtn" class="btn btn-danger btn-sm hidden" type="button" data-i18n="deleteMonthBtn">
+                Delete archive
               </button>
             </div>
 
             <div id="viewerSummary" class="small muted" style="margin-bottom: 10px"></div>
             <div id="viewerEntries"></div>
             <div style="margin-top: 14px; text-align: center">
-              <button id="loadMoreBtn" class="btn hidden" type="button">
-                Afficher 100 résultats suivants
+              <button id="loadMoreBtn" class="btn hidden" type="button" data-i18n="loadMoreBtn">
+                Show next 100 results
               </button>
             </div>
           </div>
@@ -140,66 +140,62 @@
       <section id="tab-io" class="tab-panel">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px">
           <div class="card">
-            <h2 style="margin-top: 0; font-size: 16px">Importer des fichiers JSON</h2>
-            <p class="small muted">
-              Importez des archives mensuelles (<code>history-archive-YYYY-MM.json</code>) ou un lot groupé.
-              Les visites déjà présentes sont fusionnées sans doublon.
+            <h2 style="margin-top: 0; font-size: 16px" data-i18n="importTitle">Import JSON files</h2>
+            <p class="small muted" data-i18n="importDesc">
+              Import monthly archives (history-archive-YYYY-MM.json) or a bundle file. Existing visits are merged without duplicates.
             </p>
             <div id="importDropzone" class="dropzone">
-              <div>Glissez-déposez vos fichiers <code>.json</code> ici</div>
-              <div class="muted small" style="margin: 8px 0">ou</div>
+              <div data-i18n="dropzonePrompt">Drag and drop your .json files here</div>
+              <div class="muted small" style="margin: 8px 0" data-i18n="dropzoneOr">or</div>
               <input id="importFileInput" type="file" accept=".json,application/json" multiple />
             </div>
             <div id="importResultNotice" class="notice hidden"></div>
           </div>
 
           <div class="card">
-            <h2 style="margin-top: 0; font-size: 16px">Exporter des archives</h2>
-            <p class="small muted">
-              Sauvegardez vos archives IndexedDB sur disque en fichiers JSON portables.
+            <h2 style="margin-top: 0; font-size: 16px" data-i18n="exportTitle">Export archives</h2>
+            <p class="small muted" data-i18n="exportDesc">
+              Back up your IndexedDB archives to disk as portable JSON files.
             </p>
             <div class="form-row">
-              <label for="exportScopeSelect">Périmètre à exporter</label>
-              <select id="exportScopeSelect" class="select">
-                <option value="ALL">Toutes les archives</option>
-              </select>
+              <label for="exportScopeSelect" data-i18n="exportScopeLabel">Export scope</label>
+              <select id="exportScopeSelect" class="select"></select>
             </div>
             <div class="form-row">
               <label class="checkbox-row">
                 <input type="radio" name="exportMode" value="separate" checked />
-                <span>Un fichier JSON par mois (<code>history-archive-YYYY-MM.json</code>)</span>
+                <span data-i18n="exportModeSeparate">One JSON file per month (history-archive-YYYY-MM.json)</span>
               </label>
               <label class="checkbox-row">
                 <input type="radio" name="exportMode" value="bundle" />
-                <span>Un seul fichier JSON groupé</span>
+                <span data-i18n="exportModeBundle">A single bundled JSON file</span>
               </label>
             </div>
-            <button id="runExportBtn" class="btn btn-primary" type="button">
-              Télécharger l’export JSON
+            <button id="runExportBtn" class="btn btn-primary" type="button" data-i18n="exportRunBtn">
+              Download JSON export
             </button>
             <div id="exportResultNotice" class="notice hidden"></div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 4: ARCHIVAGE AUTOMATIQUE -->
+      <!-- TAB 4: AUTO-ARCHIVE -->
       <section id="tab-auto" class="tab-panel">
         <div class="card" style="max-width: 680px">
-          <h2 style="margin-top: 0; font-size: 16px">Archivage automatique mensuel</h2>
-          <p class="small muted">
-            Un contrôle léger s’exécute automatiquement en arrière-plan pour archiver chaque mois
-            terminé qui dépasse votre durée de conservation, puis l’effacer de Vivaldi.
+          <h2 style="margin-top: 0; font-size: 16px" data-i18n="autoTitle">Monthly automatic archiving</h2>
+          <p class="small muted" data-i18n="autoDesc">
+            A lightweight background check runs periodically to archive every completed month older than your retention window and remove it from Vivaldi.
           </p>
 
           <div class="form-row">
             <label class="checkbox-row">
               <input type="checkbox" id="autoEnabledInput" />
-              <strong>Activer l’archivage automatique mensuel</strong>
+              <strong data-i18n="autoEnableLabel">Enable monthly automatic archiving</strong>
             </label>
           </div>
 
           <div class="form-row">
-            <label for="autoKeepMonthsInput">Conserver les N derniers mois dans Vivaldi</label>
+            <label for="autoKeepMonthsInput" data-i18n="autoKeepLabel">Keep the last N months in Vivaldi</label>
             <div class="toolbar" style="margin-bottom: 4px">
               <input
                 id="autoKeepMonthsInput"
@@ -209,10 +205,10 @@
                 max="120"
                 style="width: 100px"
               />
-              <button class="btn btn-sm keep-preset" data-months="3" type="button">3 mois</button>
-              <button class="btn btn-sm keep-preset" data-months="6" type="button">6 mois</button>
-              <button class="btn btn-sm keep-preset" data-months="12" type="button">12 mois</button>
-              <button class="btn btn-sm keep-preset" data-months="24" type="button">24 mois</button>
+              <button class="btn btn-sm keep-preset" data-months="3" type="button"></button>
+              <button class="btn btn-sm keep-preset" data-months="6" type="button"></button>
+              <button class="btn btn-sm keep-preset" data-months="12" type="button"></button>
+              <button class="btn btn-sm keep-preset" data-months="24" type="button"></button>
             </div>
             <div id="autoCutoffPreview" class="small muted"></div>
           </div>
@@ -220,16 +216,16 @@
           <div class="form-row">
             <label class="checkbox-row">
               <input type="checkbox" id="autoExportJsonInput" />
-              <span>Télécharger aussi un fichier JSON dans Téléchargements pour chaque mois archivé</span>
+              <span data-i18n="autoExportJsonLabel">Also download a JSON file to Downloads for each archived month</span>
             </label>
           </div>
 
           <div class="toolbar">
-            <button id="saveAutoSettingsBtn" class="btn btn-primary" type="button">
-              Enregistrer les réglages
+            <button id="saveAutoSettingsBtn" class="btn btn-primary" type="button" data-i18n="saveSettingsBtn">
+              Save settings
             </button>
-            <button id="triggerAutoCycleBtn" class="btn" type="button">
-              Exécuter un cycle maintenant
+            <button id="triggerAutoCycleBtn" class="btn" type="button" data-i18n="runCycleNowBtn">
+              Run cycle now
             </button>
           </div>
 
@@ -240,11 +236,11 @@
     </div>
 
     <dialog id="confirmModal" class="modal">
-      <h3 id="modalTitle" style="margin-top: 0">Confirmation</h3>
+      <h3 id="modalTitle" style="margin-top: 0"></h3>
       <p id="modalBody"></p>
       <div class="modal-actions">
-        <button id="modalCancelBtn" class="btn" type="button">Annuler</button>
-        <button id="modalConfirmBtn" class="btn btn-primary" type="button">Confirmer</button>
+        <button id="modalCancelBtn" class="btn" type="button" data-i18n="cancelBtn">Cancel</button>
+        <button id="modalConfirmBtn" class="btn btn-primary" type="button"></button>
       </div>
     </dialog>
 
