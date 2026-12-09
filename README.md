@@ -1,92 +1,65 @@
 > **Français | [English](README.en.md)**
 
-# History Archive — Extension Vivaldi (Manifest V3)
+# History Archive
 
-**History Archive** est une extension **Manifest V3** conçue pour **alléger l’historique actif de Vivaldi** (et des navigateurs basés sur Chromium) en archivant vos anciennes visites **mois par mois** dans une base locale **IndexedDB** et/ou en **fichiers JSON**, tout en restant consultables à la demande.
+Extension Manifest V3 pour Vivaldi (et navigateurs Chromium) permettant d'archiver l'historique de navigation mois par mois dans IndexedDB et en fichiers JSON, afin de garder une base active légère tout en conservant l'accès aux anciennes visites.
 
----
+## Pourquoi cette extension
 
-## 🎯 Objectif de l’extension
+Contrairement à Chrome qui purge l'historique après 90 jours, Vivaldi permet de le conserver sans limite de durée. Au bout de quelques années, le fichier SQLite `History` grossit fortement et peut ralentir l'autocomplétion de la barre d'adresse ainsi que l'ouverture du panneau Historique.
 
-Contrairement à Chrome qui supprime automatiquement l’historique au-delà de 90 jours, Vivaldi permet de le conserver **« Toujours »**. Au fil des années, la base SQLite interne `History` accumule des dizaines de milliers d’URL et des centaines de milliers de visites, ce qui finit par pénaliser le quotidien :
-- saccades ou lenteurs lors de la frappe dans la **barre d’adresse** (autocomplétion) ;
-- ouverture lente du **panneau Historique** ;
-- alourdissement progressif du profil navigateur.
+L'idée est de ne garder dans Vivaldi que les mois récents (par exemple 6 ou 12 mois) et de déplacer les mois plus anciens dans des archives mensuelles (`YYYY-MM`) stockées séparément dans l'IndexedDB de l'extension et exportables en JSON. Comme la barre d'adresse et le démarrage de Vivaldi n'interrogent pas l'IndexedDB de l'extension, ces archives n'ont pas d'impact sur l'usage quotidien et ne sont chargées que lorsque vous ouvrez la page de consultation.
 
-**Comment History Archive résout le problème :**
-1. **Vous conservez uniquement les mois récents** (par exemple les 6 ou 12 derniers mois) dans l’historique actif de Vivaldi.
-2. **Les mois plus anciens sont déplacés dans des archives mensuelles** (`YYYY-MM`) stockées dans l’**IndexedDB** dédiée de l’extension et exportables en **JSON**.
-3. **Zéro impact au quotidien :** les archives ne sont jamais interrogées par la barre d’adresse ni au démarrage de Vivaldi. Le *service worker* reste en veille et les données ne sont chargées que lorsque vous ouvrez l’interface de consultation.
-4. **Suppression sécurisée :** avant de retirer une plage de dates de Vivaldi (`chrome.history.deleteRange`), l’extension sauvegarde les visites exactes (`chrome.history.getVisits`), relit l’archive depuis IndexedDB pour vérifier son intégrité, puis seulement purge la période dans Vivaldi.
+Avant de supprimer une période via `chrome.history.deleteRange()`, l'extension récupère les visites exactes (`chrome.history.getVisits`), enregistre l'archive dans IndexedDB, la relit pour vérifier qu'elle est bien écrite, puis seulement lance la suppression.
 
----
+## Fonctionnalités
 
-## ✨ Fonctionnalités
+- Scan de l'historique actif mois par mois, avec sélections rapides (avant l'année en cours, plus vieux que 6 ou 12 mois).
+- Mode sauvegarde seule pour tester ou exporter sans rien supprimer de Vivaldi.
+- Consultation hors-ligne des archives par mois ou sur l'ensemble des périodes, avec filtre sur le titre, l'URL ou le domaine, tri et affichage des horaires de visite.
+- Export et import JSON par mois ou par lot groupé, avec fusion sans doublon des visites.
+- Archivage automatique mensuel configurable via `chrome.alarms` (conserve les N derniers mois et ne touche jamais au mois en cours).
+- Interface disponible en français et en anglais (détection automatique ou choix manuel).
 
-- **Scanner & Archiver par mois** :
-  - Parcours automatique de l’historique actif de Vivaldi mois par mois.
-  - Sélections rapides (*Avant l’année en cours*, *Plus vieux que 6 mois*, *Plus vieux que 12 mois*).
-  - **Mode sauvegarde seule** disponible pour tester ou sauvegarder sans rien supprimer de Vivaldi.
-  - Option de téléchargement simultané d’un fichier `.json` pour chaque mois archivé.
-- **Consultation hors-ligne des archives** :
-  - Navigation par année et par mois, ou recherche globale sur toutes les archives.
-  - Filtrage instantané par titre, URL ou domaine ; tri par date récente, ancienne ou nombre de visites.
-  - Affichage des horaires exacts et du type de transition de chaque visite.
-- **Import / Export JSON portable** :
-  - Export d’un mois, d’une année entière ou de toutes les archives (fichiers mensuels séparés ou lot groupé).
-  - Ré-import par glisser-déposer ou sélecteur de fichiers avec **fusion sans doublon** des visites.
-- **Archivage automatique mensuel** :
-  - Tâche périodique (`chrome.alarms`) qui archive automatiquement chaque mois terminé dépassant votre durée de conservation configurée (sans jamais toucher au mois en cours).
+## Installation dans Vivaldi
 
----
+### Option A : depuis la release (le plus simple)
 
-## 🛠️ Installation dans Vivaldi
+1. Téléchargez `history-archive-v1.0.0.zip` depuis la [page Releases](https://github.com/philippebaque/History-Archive/releases/latest) et décompressez l'archive.
+2. Ouvrez `vivaldi://extensions` dans Vivaldi.
+3. Activez le **Mode développeur** en haut à droite.
+4. Cliquez sur **Charger l'extension non empaquetée** et sélectionnez le dossier décompressé.
 
-L’extension est sans dépendance externe et ne nécessite aucune compilation.
-
-### 1. Récupérer le code
-Clonez le dépôt (ou téléchargez l’archive ZIP depuis GitHub et décompressez-la) :
+### Option B : depuis le dépôt Git
 
 ```bash
 git clone https://github.com/philippebaque/History-Archive.git
 ```
 
-### 2. Charger l’extension dans Vivaldi
-1. Ouvrez Vivaldi et rendez-vous sur `vivaldi://extensions`.
-2. Activez le **Mode développeur** (interrupteur en haut à droite).
-3. Cliquez sur **Charger l’extension non empaquetée** (*Load unpacked*).
-4. Sélectionnez le dossier `History-Archive` (celui qui contient `manifest.json`).
-5. *(Recommandé)* Épinglez l’icône **History Archive** dans votre barre d’outils pour accéder rapidement au résumé et au gestionnaire.
+Puis chargez le dossier `History-Archive` depuis `vivaldi://extensions` (mode développeur). Pour générer un `.zip` propre :
 
----
+```bash
+./scripts/package.sh
+```
 
-## 🚀 Démarrage rapide (premier archivage conseillé)
+## Premier essai conseillé
 
-1. Cliquez sur l’icône **History Archive** → **Ouvrir le gestionnaire & les archives**.
-2. Dans l’onglet **Scanner & Archiver**, cliquez sur **Scanner l’historique actif de Vivaldi**.
-3. **Premier test sans risque :** cochez un seul ancien mois (par exemple le plus ancien), cochez **Mode sauvegarde seule (ne pas supprimer de Vivaldi)** et **Télécharger aussi un fichier JSON par mois**, puis lancez l’archivage.
-4. Vérifiez dans l’onglet **Consulter les archives** que vos URL et visites apparaissent bien.
-5. Vous pouvez ensuite décocher *Mode sauvegarde seule* et archiver vos anciens mois/années pour alléger Vivaldi.
-6. Dans l’onglet **Archivage automatique**, activez l’archivage mensuel et choisissez le nombre de mois récents à conserver dans Vivaldi (ex. `6` ou `12` mois).
+1. Ouvrez le gestionnaire depuis l'icône de l'extension puis cliquez sur **Scanner l'historique actif de Vivaldi**.
+2. Cochez d'abord un seul ancien mois avec **Mode sauvegarde seule** et l'export JSON activés, puis vérifiez le résultat dans **Consulter les archives**.
+3. Une fois le fonctionnement validé, décochez le mode sauvegarde seule pour archiver et purger vos anciens mois, puis configurez si besoin l'onglet **Archivage automatique**.
 
----
+## Confidentialité et permissions
 
-## 🔒 Confidentialité et permissions
+Tout s'exécute en local : aucune donnée n'est envoyée sur Internet ni à un serveur tiers.
 
-L’extension fonctionne **100 % en local** : aucune donnée n’est envoyée sur Internet ni à un serveur tiers.
+Permissions utilisées dans `manifest.json` :
+- `history` : lecture des visites par plage de dates et suppression des plages déjà archivées.
+- `unlimitedStorage` : stockage de plusieurs années d'historique dans IndexedDB sans limite de quota.
+- `storage` : sauvegarde des réglages (rétention, langue).
+- `alarms` : vérification périodique pour l'archivage automatique mensuel.
+- `downloads` : téléchargement des fichiers JSON exportés.
 
-Permissions déclarées dans `manifest.json` :
-- `history` : lire les visites par plage de dates et supprimer les plages archivées de Vivaldi.
-- `unlimitedStorage` : stocker plusieurs années d’archives dans IndexedDB sans blocage de quota.
-- `storage` : enregistrer vos préférences d’archivage automatique.
-- `alarms` : exécuter la vérification périodique de l’archivage automatique mensuel.
-- `downloads` : enregistrer les exports JSON dans votre dossier de téléchargements.
-
----
-
-## 📦 Format des fichiers JSON exportés
-
-Chaque archive mensuelle suit un format JSON lisible et versionné (`schemaVersion: 1`) :
+## Format JSON (`schemaVersion: 1`)
 
 ```json
 {
@@ -115,41 +88,17 @@ Chaque archive mensuelle suit un format JSON lisible et versionné (`schemaVersi
 }
 ```
 
----
+## Compacter le fichier History après un gros archivage
 
-## 🧹 Conseil après un gros premier archivage (`VACUUM`)
-
-Lorsque vous supprimez plusieurs années d’historique via `chrome.history.deleteRange()`, Vivaldi retire bien les entrées de la base active (ce qui soulage immédiatement les requêtes et la barre d’adresse), mais SQLite ne réduit pas automatiquement la taille physique du fichier `History` sur le disque.
-
-Pour récupérer l’espace disque et défragmenter le fichier :
-1. **Fermez complètement Vivaldi**.
-2. Faites une copie de sauvegarde du fichier `History` de votre profil :
-   - **macOS :** `~/Library/Application Support/Vivaldi/Default/History`
-   - **Linux :** `~/.config/vivaldi/Default/History`
-   - **Windows :** `%LocalAppData%\Vivaldi\User Data\Default\History`
-3. Compactez la base (exemple macOS / Linux avec `sqlite3`) :
+`chrome.history.deleteRange()` supprime les entrées dans Vivaldi mais SQLite ne rétrécit pas tout de suite la taille du fichier sur le disque. Après un premier gros nettoyage, vous pouvez fermer complètement Vivaldi, sauvegarder le fichier `History` de votre profil, puis exécuter :
 
 ```bash
 sqlite3 "$HOME/Library/Application Support/Vivaldi/Default/History" "VACUUM;"
 ```
 
----
+*(Sous Linux : `~/.config/vivaldi/Default/History` ; sous Windows : `%LocalAppData%\Vivaldi\User Data\Default\History`.)*
 
-## 📁 Structure du projet et tests
-
-- `manifest.json` — Configuration Manifest V3
-- `_locales/en/` & `_locales/fr/` — Localisation du manifeste de l’extension
-- `src/background.js` — *Service worker* et planification `chrome.alarms`
-- `src/lib/i18n.js` — Dictionnaire bilingue FR/EN et sélecteur de langue
-- `src/lib/date-utils.js` — Bornes mensuelles et calcul de rétention
-- `src/lib/archive-format.js` — Normalisation, fusion sans doublon, validation JSON
-- `src/lib/db.js` — Stockage et recherche IndexedDB (`HistoryArchiveDB`)
-- `src/lib/history-service.js` — Interaction `chrome.history`, export/import, cycle automatique
-- `src/popup.html` / `src/popup.js` — Popup rapide de la barre d’outils
-- `src/app.html` / `src/app.js` / `src/styles.css` — Interface complète de gestion et consultation
-- `tests/core.test.mjs` — Tests unitaires Node.js
-
-Exécuter les tests unitaires :
+## Tests
 
 ```bash
 node --test tests/core.test.mjs

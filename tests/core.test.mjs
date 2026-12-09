@@ -140,7 +140,7 @@ test('i18n: EN and FR dictionaries have identical keys and cover all HTML data-i
 });
 
 test('archive-format: utf8ToDataUrl preserves accents and unicode', () => {
-  const payload = '{"titre":"Historique archivé — café 🚀"}';
+  const payload = '{"titre":"Historique archivé — café ✓"}';
   const dataUrl = utf8ToDataUrl(payload);
   assert.ok(dataUrl.startsWith('data:application/json;charset=utf-8;base64,'));
   const base64 = dataUrl.split(',')[1];
