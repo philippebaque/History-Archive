@@ -6,6 +6,17 @@ import {
   searchArchives
 } from './lib/db.js';
 import {
+  buildCreatePrivateRepoUrl,
+  buildCreateTokenUrl,
+  createGithubClient,
+  getGithubConfig,
+  hasGithubOriginPermission,
+  requestGithubOriginPermission,
+  saveGithubConfig,
+  syncWithGithub,
+  testGithubConnection
+} from './lib/github-sync.js';
+import {
   archiveSingleMonth,
   exportMonthsToJson,
   getSettings,
@@ -351,15 +362,31 @@ runArchiveBtn.addEventListener('click', async () => {
     scanProgressFill.style.width = '100%';
     scanProgressLabel.textContent = t('archivingDoneLabel', { count: processed });
 
-    archiveResultNotice.classList.remove('hidden');
-    archiveResultNotice.classList.add('notice-ok');
-    archiveResultNotice.textContent = backupOnly
+    let summaryText = backupOnly
       ? t('archivingSuccessBackup', { months: processed, visits: numFmt.format(totalVisits) })
       : t('archivingSuccessPurge', {
           months: processed,
           visits: numFmt.format(totalVisits),
           urls: numFmt.format(totalUrls)
         });
+
+    const ghCfg = await getGithubConfig();
+    if (ghCfg.enabled && ghCfg.autoSyncAfterArchive && (await hasGithubOriginPermission())) {
+      try {
+        const syncRes = await syncWithGithub(ghCfg);
+        summaryText += t('archivingSuccessGithubSuffix', {
+          pulled: syncRes.pulled,
+          pushed: syncRes.pushed
+        });
+        await loadGithubUi();
+      } catch (syncErr) {
+        summaryText += t('archivingErrorGithubSuffix', { error: syncErr.message });
+      }
+    }
+
+    archiveResultNotice.classList.remove('hidden');
+    archiveResultNotice.classList.add('notice-ok');
+    archiveResultNotice.textContent = summaryText;
 
     await refreshGlobalState();
   } catch (err) {
@@ -595,9 +622,11 @@ exportSelectedMonthBtn.addEventListener('click', async () => {
 
 deleteSelectedMonthBtn.addEventListener('click', async () => {
   if (currentViewerScope === 'ALL') return;
+  const ghCfg = await getGithubConfig();
+  const bodyKey = ghCfg.enabled ? 'confirmDeleteBodyGithub' : 'confirmDeleteBody';
   const ok = await askConfirmation(
     t('confirmDeleteTitle'),
-    t('confirmDeleteBody', {
+    t(bodyKey, {
       label: formatMonthLabel(currentViewerScope),
       month: currentViewerScope
     }),
@@ -842,6 +871,206 @@ langSelect.addEventListener('change', async () => {
   await refreshGlobalState();
   await loadViewerResults(false);
   await loadAutoSettingsUi();
+  await loadGithubUi();
+});
+
+// ---------------- TAB 5: GITHUB SYNC ----------------
+const ghOpenNewRepoLink = document.getElementById('ghOpenNewRepoLink');
+const ghOpenNewTokenLink = document.getElementById('ghOpenNewTokenLink');
+const ghCreateRepoApiBtn = document.getElementById('ghCreateRepoApiBtn');
+const ghSetupNotice = document.getElementById('ghSetupNotice');
+const ghEnabledInput = document.getElementById('ghEnabledInput');
+const ghOwnerInput = document.getElementById('ghOwnerInput');
+const ghRepoInput = document.getElementById('ghRepoInput');
+const ghBranchInput = document.getElementById('ghBranchInput');
+const ghFolderInput = document.getElementById('ghFolderInput');
+const ghTokenInput = document.getElementById('ghTokenInput');
+const ghToggleTokenBtn = document.getElementById('ghToggleTokenBtn');
+const ghAutoSyncInput = document.getElementById('ghAutoSyncInput');
+const ghCompressGzipInput = document.getElementById('ghCompressGzipInput');
+const ghSaveTestBtn = document.getElementById('ghSaveTestBtn');
+const ghSyncNowBtn = document.getElementById('ghSyncNowBtn');
+const ghSyncProgress = document.getElementById('ghSyncProgress');
+const ghSyncNotice = document.getElementById('ghSyncNotice');
+const ghLastSyncBox = document.getElementById('ghLastSyncBox');
+
+function readGithubFormValues() {
+  return {
+    enabled: ghEnabledInput.checked,
+    owner: ghOwnerInput.value.trim(),
+    repo: ghRepoInput.value.trim(),
+    branch: ghBranchInput.value.trim() || 'main',
+    folder: ghFolderInput.value.trim(),
+    token: ghTokenInput.value.trim(),
+    autoSyncAfterArchive: ghAutoSyncInput.checked,
+    compressGzip: ghCompressGzipInput.checked
+  };
+}
+
+function updateNewRepoHref() {
+  ghOpenNewRepoLink.href = buildCreatePrivateRepoUrl(
+    ghRepoInput.value.trim() || 'vivaldi-history-archives'
+  );
+  ghOpenNewTokenLink.href = buildCreateTokenUrl();
+}
+
+async function loadGithubUi() {
+  const locale = getIntlLocale();
+  const numFmt = getNumFmt();
+  const cfg = await getGithubConfig();
+
+  ghEnabledInput.checked = Boolean(cfg.enabled);
+  ghOwnerInput.value = cfg.owner || '';
+  ghRepoInput.value = cfg.repo || '';
+  ghBranchInput.value = cfg.branch || 'main';
+  ghFolderInput.value = cfg.folder ?? 'archives';
+  ghTokenInput.value = cfg.token || '';
+  ghAutoSyncInput.checked = cfg.autoSyncAfterArchive !== false;
+  ghCompressGzipInput.checked = Boolean(cfg.compressGzip);
+  ghToggleTokenBtn.textContent =
+    ghTokenInput.type === 'password' ? t('ghShowTokenBtn') : t('ghHideTokenBtn');
+  updateNewRepoHref();
+
+  if (cfg.lastSyncAt && cfg.lastSyncStatus?.ok) {
+    ghLastSyncBox.textContent = t('ghLastSyncOk', {
+      date: new Date(cfg.lastSyncAt).toLocaleString(locale),
+      total: numFmt.format(cfg.lastSyncStatus.totalMonths || 0),
+      pulled: numFmt.format(cfg.lastSyncStatus.pulled || 0),
+      pushed: numFmt.format(cfg.lastSyncStatus.pushed || 0),
+      skipped: numFmt.format(cfg.lastSyncStatus.skipped || 0)
+    });
+  } else {
+    ghLastSyncBox.textContent = t('ghLastSyncNone');
+  }
+}
+
+ghRepoInput.addEventListener('input', updateNewRepoHref);
+
+ghToggleTokenBtn.addEventListener('click', () => {
+  const show = ghTokenInput.type === 'password';
+  ghTokenInput.type = show ? 'text' : 'password';
+  ghToggleTokenBtn.textContent = show ? t('ghHideTokenBtn') : t('ghShowTokenBtn');
+});
+
+ghCreateRepoApiBtn.addEventListener('click', async () => {
+  const form = readGithubFormValues();
+  const targetRepo = form.repo || 'vivaldi-history-archives';
+  ghSetupNotice.classList.remove('hidden', 'notice-ok');
+
+  if (!form.token || !targetRepo) {
+    ghSetupNotice.textContent = t('ghCreateRepoApiHint');
+    return;
+  }
+
+  const granted = await requestGithubOriginPermission();
+  if (!granted) {
+    ghSetupNotice.textContent = t('ghPermissionDenied');
+    return;
+  }
+
+  ghCreateRepoApiBtn.disabled = true;
+  ghSetupNotice.textContent = t('ghCreatingRepo');
+  try {
+    const client = createGithubClient({ owner: form.owner, token: form.token });
+    const created = await client.createPrivateRepository(targetRepo);
+    ghOwnerInput.value = created.owner || form.owner;
+    ghRepoInput.value = created.repo;
+    ghBranchInput.value = created.branch || 'main';
+    updateNewRepoHref();
+    await saveGithubConfig({
+      ...readGithubFormValues(),
+      owner: created.owner || form.owner,
+      repo: created.repo,
+      branch: created.branch || 'main'
+    });
+    ghSetupNotice.classList.add('notice-ok');
+    ghSetupNotice.textContent = t('ghCreateRepoOk', {
+      repo: `${created.owner}/${created.repo}`
+    });
+  } catch (err) {
+    ghSetupNotice.textContent = `${t('popupErrorPrefix', { error: err.message })} — ${t('ghCreateRepoApiHint')}`;
+  } finally {
+    ghCreateRepoApiBtn.disabled = false;
+  }
+});
+
+ghSaveTestBtn.addEventListener('click', async () => {
+  const form = readGithubFormValues();
+  ghSyncNotice.classList.remove('hidden', 'notice-ok');
+
+  if (!form.enabled && (!form.owner || !form.repo || !form.token)) {
+    await saveGithubConfig(form);
+    ghSyncNotice.classList.add('notice-ok');
+    ghSyncNotice.textContent = t('settingsSavedNotice');
+    return;
+  }
+
+  const granted = await requestGithubOriginPermission();
+  if (!granted) {
+    await saveGithubConfig({ ...form, enabled: false });
+    ghEnabledInput.checked = false;
+    ghSyncNotice.textContent = t('ghPermissionDenied');
+    return;
+  }
+
+  ghSaveTestBtn.disabled = true;
+  ghSyncNotice.textContent = t('ghTestingConn');
+  try {
+    const info = await testGithubConnection(form);
+    await saveGithubConfig(form);
+    ghSyncNotice.classList.add('notice-ok');
+    ghSyncNotice.textContent = t('ghTestOk', {
+      repo: info.fullName,
+      count: info.remoteMonthsCount
+    });
+    await loadGithubUi();
+  } catch (err) {
+    ghSyncNotice.textContent = t('popupErrorPrefix', { error: err.message });
+  } finally {
+    ghSaveTestBtn.disabled = false;
+  }
+});
+
+ghSyncNowBtn.addEventListener('click', async () => {
+  const form = readGithubFormValues();
+  ghSyncNotice.classList.remove('hidden', 'notice-ok');
+
+  const granted = await requestGithubOriginPermission();
+  if (!granted) {
+    ghSyncNotice.textContent = t('ghPermissionDenied');
+    return;
+  }
+
+  ghSyncNowBtn.disabled = true;
+  ghSaveTestBtn.disabled = true;
+  ghSyncProgress.classList.remove('hidden');
+  ghSyncProgress.textContent = t('ghSyncRunning');
+  ghSyncNotice.classList.add('hidden');
+
+  try {
+    const saved = await saveGithubConfig({ ...form, enabled: true });
+    ghEnabledInput.checked = true;
+    const res = await syncWithGithub(saved, {
+      onProgress: ({ current, total, month }) => {
+        ghSyncProgress.textContent = t('ghSyncProgress', { month, current, total });
+      }
+    });
+    ghSyncNotice.classList.remove('hidden');
+    ghSyncNotice.classList.add('notice-ok');
+    ghSyncNotice.textContent = t('ghSyncSuccess', {
+      pulled: res.pulled,
+      pushed: res.pushed,
+      skipped: res.skipped
+    });
+    await Promise.all([refreshGlobalState(), loadViewerResults(false), loadGithubUi()]);
+  } catch (err) {
+    ghSyncNotice.classList.remove('hidden', 'notice-ok');
+    ghSyncNotice.textContent = t('popupErrorPrefix', { error: err.message });
+  } finally {
+    ghSyncProgress.classList.add('hidden');
+    ghSyncNowBtn.disabled = false;
+    ghSaveTestBtn.disabled = false;
+  }
 });
 
 // Boot
@@ -850,7 +1079,12 @@ langSelect.addEventListener('change', async () => {
   langSelect.value = settings.language || 'auto';
   setActiveLanguage(settings.language);
   applyStaticAndPresetTranslations();
-  await Promise.all([refreshGlobalState(), loadViewerResults(false), loadAutoSettingsUi()]);
+  await Promise.all([
+    refreshGlobalState(),
+    loadViewerResults(false),
+    loadAutoSettingsUi(),
+    loadGithubUi()
+  ]);
 })().catch((err) => {
   console.error(err);
 });

@@ -1,3 +1,8 @@
+import {
+  getGithubConfig,
+  hasGithubOriginPermission,
+  syncWithGithub
+} from './lib/github-sync.js';
 import { getSettings, runAutoArchiveCycle, saveSettings } from './lib/history-service.js';
 
 const AUTO_ARCHIVE_ALARM = 'monthly-history-archive-check';
@@ -34,7 +39,19 @@ async function executeAutoArchive(options = {}) {
   }
   isRunning = true;
   try {
-    return await runAutoArchiveCycle(options);
+    const result = await runAutoArchiveCycle(options);
+    if (!result.skipped) {
+      const ghConfig = await getGithubConfig();
+      if (ghConfig.enabled && ghConfig.autoSyncAfterArchive && (await hasGithubOriginPermission())) {
+        try {
+          result.githubSync = await syncWithGithub(ghConfig);
+        } catch (syncErr) {
+          result.githubSyncError = syncErr?.message || String(syncErr);
+          console.error('Auto GitHub sync failed:', syncErr);
+        }
+      }
+    }
+    return result;
   } catch (err) {
     await saveSettings({
       lastAutoRunAt: new Date().toISOString(),

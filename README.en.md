@@ -19,13 +19,14 @@ Before calling `chrome.history.deleteRange()`, the extension fetches exact visit
 - Offline archive viewer: filter by month, year, or across all archives by title, URL, or domain, sort by date or visit count, and inspect individual visit timestamps.
 - Portable JSON export and drag-and-drop import (single month or bundle), merging visits without duplicates.
 - Optional monthly automatic archiving via `chrome.alarms` (keeps the last N months and never touches the current in-progress month).
+- Optional bidirectional GitHub sync (across multiple Macs/devices) to a **dedicated private** GitHub repository, with duplicate-free visit merging, optional `.json.gz` compression, and > 1 MB Git Blobs support.
 - English and French UI (auto-detected from browser language, or switchable in the header).
 
 ## Installation in Vivaldi
 
 ### Option A: from Releases (easiest)
 
-1. Download `history-archive-v1.0.0.zip` from the [Releases page](https://github.com/philippebaque/History-Archive/releases/latest) and extract it.
+1. Download `history-archive-v1.1.0.zip` from the [Releases page](https://github.com/philippebaque/History-Archive/releases/latest) and extract it.
 2. Open `vivaldi://extensions` in Vivaldi.
 3. Enable **Developer mode** in the top-right corner.
 4. Click **Load unpacked** and select the extracted folder.
@@ -48,16 +49,27 @@ Load the `History-Archive` folder from `vivaldi://extensions` with Developer mod
 2. Select a single old month with **Backup-only mode** and JSON export enabled, then check the result in **Browse Archives**.
 3. Once you are happy with it, uncheck backup-only mode to archive and purge older months, and optionally configure **Auto-Archive**.
 
-## Privacy and permissions
+## Privacy, GitHub sync, and permissions
 
-Everything runs locally in your browser; no history data is sent anywhere.
+By default, everything runs locally in your browser; no data is sent anywhere unless you explicitly enable optional GitHub synchronization.
+
+### Security guidelines for GitHub sync (multi-Mac)
+
+When using Vivaldi Sync across multiple Macs, purging old browser history on one Mac also removes it from your other Macs via Vivaldi Sync, whereas IndexedDB archives remain local to each machine. The **GitHub Sync** tab lets you share and merge monthly archives across all your devices.
+
+> **Important:** your browsing history contains sensitive personal data (URLs, page titles, exact visit timestamps). Follow these security rules strictly:
+> 1. **Always use a dedicated PRIVATE GitHub repository** (e.g. `vivaldi-history-archives`). **Never store archives in a public repository**, and never store them in the extension's own source repository.
+> 2. **Use a Fine-grained Personal Access Token** scoped **exclusively to that single private repository**, with only `Contents: Read and write` permission.
+> 3. **Built-in safeguard:** the extension checks repository visibility via the GitHub API and **refuses to sync with any public repository**.
+> 4. The **GitHub Sync** tab provides guided links (and optional API repo creation) to set up this dedicated private repository and minimal token.
 
 Permissions in `manifest.json`:
 - `history`: read visits by date range and delete already-archived ranges from Vivaldi.
 - `unlimitedStorage`: store years of archives in IndexedDB without hitting the default quota.
-- `storage`: save retention and language settings.
+- `storage`: save retention, language, and local GitHub sync settings.
 - `alarms`: schedule periodic monthly auto-archive checks.
 - `downloads`: save exported JSON files to your Downloads folder.
+- `optional_host_permissions` (`https://api.github.com/*`): requested only if you enable GitHub synchronization.
 
 ## JSON format (`schemaVersion: 1`)
 

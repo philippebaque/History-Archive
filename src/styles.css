@@ -463,6 +463,26 @@ table.data-table th {
   background: var(--ok-soft);
 }
 
+.notice-warn {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.step-list {
+  margin: 8px 0 12px;
+  padding-left: 18px;
+}
+
+.step-list li {
+  margin-bottom: 6px;
+}
+
 .form-row {
   display: flex;
   flex-direction: column;

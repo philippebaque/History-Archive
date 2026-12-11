@@ -19,13 +19,14 @@ Avant de supprimer une période via `chrome.history.deleteRange()`, l'extension 
 - Consultation hors-ligne des archives par mois ou sur l'ensemble des périodes, avec filtre sur le titre, l'URL ou le domaine, tri et affichage des horaires de visite.
 - Export et import JSON par mois ou par lot groupé, avec fusion sans doublon des visites.
 - Archivage automatique mensuel configurable via `chrome.alarms` (conserve les N derniers mois et ne touche jamais au mois en cours).
+- Synchronisation GitHub bidirectionnelle optionnelle (entre plusieurs Mac/appareils) vers un dépôt GitHub **privé dédié**, avec fusion sans doublon, compression `.json.gz` optionnelle et gestion des fichiers > 1 Mo.
 - Interface disponible en français et en anglais (détection automatique ou choix manuel).
 
 ## Installation dans Vivaldi
 
 ### Option A : depuis la release (le plus simple)
 
-1. Téléchargez `history-archive-v1.0.0.zip` depuis la [page Releases](https://github.com/philippebaque/History-Archive/releases/latest) et décompressez l'archive.
+1. Téléchargez `history-archive-v1.1.0.zip` depuis la [page Releases](https://github.com/philippebaque/History-Archive/releases/latest) et décompressez l'archive.
 2. Ouvrez `vivaldi://extensions` dans Vivaldi.
 3. Activez le **Mode développeur** en haut à droite.
 4. Cliquez sur **Charger l'extension non empaquetée** et sélectionnez le dossier décompressé.
@@ -48,16 +49,27 @@ Puis chargez le dossier `History-Archive` depuis `vivaldi://extensions` (mode d�
 2. Cochez d'abord un seul ancien mois avec **Mode sauvegarde seule** et l'export JSON activés, puis vérifiez le résultat dans **Consulter les archives**.
 3. Une fois le fonctionnement validé, décochez le mode sauvegarde seule pour archiver et purger vos anciens mois, puis configurez si besoin l'onglet **Archivage automatique**.
 
-## Confidentialité et permissions
+## Confidentialité, synchronisation GitHub et permissions
 
-Tout s'exécute en local : aucune donnée n'est envoyée sur Internet ni à un serveur tiers.
+Par défaut, tout s'exécute en local : aucune donnée n'est envoyée sur Internet tant que vous n'activez pas explicitement la synchronisation GitHub optionnelle.
+
+### Consignes de sécurité pour la synchronisation GitHub (multi-Mac)
+
+Si vous utilisez Vivaldi Sync sur plusieurs Mac, la purge de l'historique actif sur un Mac est répercutée sur les autres via Vivaldi Sync alors que les archives IndexedDB restent locales à chaque machine. L'onglet **Synchro GitHub** permet de partager et fusionner vos archives mensuelles entre vos ordinateurs.
+
+> **Important :** votre historique de navigation contient des données personnelles sensibles (URL, titres de pages, horaires exacts de visite). Respectez impérativement ces règles :
+> 1. **Créez un dépôt GitHub dédié et STRICTEMENT PRIVÉ** (par ex. `vivaldi-history-archives`). **Ne stockez jamais vos archives dans un dépôt public**, ni dans le dépôt contenant le code source de l'extension.
+> 2. **Utilisez un Fine-grained Personal Access Token** limité **uniquement à ce dépôt privé**, avec pour seule permission `Contents: Read and write`.
+> 3. **Protection intégrée :** l'extension vérifie la visibilité du dépôt via l'API GitHub et **refuse automatiquement toute synchronisation vers un dépôt public**.
+> 4. L'extension propose dans l'onglet **Synchro GitHub** des liens directs (ou la création via API) pour créer ce dépôt privé dédié et générer le token minimal.
 
 Permissions utilisées dans `manifest.json` :
 - `history` : lecture des visites par plage de dates et suppression des plages déjà archivées.
 - `unlimitedStorage` : stockage de plusieurs années d'historique dans IndexedDB sans limite de quota.
-- `storage` : sauvegarde des réglages (rétention, langue).
+- `storage` : sauvegarde des réglages (rétention, langue, configuration GitHub locale).
 - `alarms` : vérification périodique pour l'archivage automatique mensuel.
 - `downloads` : téléchargement des fichiers JSON exportés.
+- `optional_host_permissions` (`https://api.github.com/*`) : demandée uniquement si vous activez la synchronisation GitHub.
 
 ## Format JSON (`schemaVersion: 1`)
 

@@ -36,6 +36,7 @@
         <button class="tab-btn" data-tab="viewer" type="button" data-i18n="tabViewer">Browse Archives</button>
         <button class="tab-btn" data-tab="io" type="button" data-i18n="tabIo">JSON Import / Export</button>
         <button class="tab-btn" data-tab="auto" type="button" data-i18n="tabAuto">Auto-Archive</button>
+        <button class="tab-btn" data-tab="github" type="button" data-i18n="tabGithub">GitHub Sync</button>
       </nav>
 
       <!-- TAB 1: SCAN & ARCHIVE -->
@@ -231,6 +232,154 @@
 
           <div id="autoSaveNotice" class="notice hidden"></div>
           <div id="autoLastRunBox" class="notice small" style="margin-top: 14px"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: GITHUB SYNC -->
+      <section id="tab-github" class="tab-panel">
+        <div style="display: grid; gap: 16px; max-width: 860px">
+          <div class="card notice-warn" style="border-left-width: 4px">
+            <h2 style="margin-top: 0; font-size: 16px" data-i18n="ghSecurityTitle">
+              Security &amp; privacy notice (important)
+            </h2>
+            <p class="small" style="margin-bottom: 6px" data-i18n="ghSecurityDesc1">
+              Your browsing history contains sensitive personal data (URLs, page titles, exact timestamps).
+            </p>
+            <ul class="small step-list" style="margin-bottom: 0">
+              <li data-i18n="ghSecurityRule1">
+                Always store archives in a dedicated PRIVATE GitHub repository — never in a public repository or in the extension's source code repository.
+              </li>
+              <li data-i18n="ghSecurityRule2">
+                Use a Fine-grained Personal Access Token scoped strictly to that single repository, with only "Contents: Read and write" permission.
+              </li>
+              <li data-i18n="ghSecurityRule3">
+                For your safety, the extension verifies repository visibility and refuses to sync with any public repository.
+              </li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h2 style="margin-top: 0; font-size: 16px" data-i18n="ghSetupTitle">
+              Create a dedicated private repository (if you don't have one yet)
+            </h2>
+            <ol class="small step-list">
+              <li data-i18n="ghSetupStep1">
+                Create a dedicated private repository on GitHub (recommended name: vivaldi-history-archives), or create it directly below if your token has repo-creation rights.
+              </li>
+              <li data-i18n="ghSetupStep2">
+                Create a Fine-grained Personal Access Token restricted to that single private repository with Contents: Read and write.
+              </li>
+              <li data-i18n="ghSetupStep3">
+                Enter the same repository and a token on each of your Macs to share and merge archives bidirectionally.
+              </li>
+            </ol>
+            <div class="toolbar" style="margin-bottom: 8px">
+              <a
+                id="ghOpenNewRepoLink"
+                class="btn btn-sm"
+                href="https://github.com/new?name=vivaldi-history-archives&visibility=private"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="ghCreateRepoWebBtn"
+              >
+                Create private repo on GitHub ↗
+              </a>
+              <a
+                id="ghOpenNewTokenLink"
+                class="btn btn-sm"
+                href="https://github.com/settings/personal-access-tokens/new"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="ghCreateTokenWebBtn"
+              >
+                Create Fine-grained Token ↗
+              </a>
+              <button id="ghCreateRepoApiBtn" class="btn btn-sm" type="button" data-i18n="ghCreateRepoApiBtn">
+                Create private repo via API
+              </button>
+            </div>
+            <div id="ghSetupNotice" class="notice small hidden"></div>
+          </div>
+
+          <div class="card">
+            <h2 style="margin-top: 0; font-size: 16px" data-i18n="ghConfigTitle">
+              GitHub synchronization settings
+            </h2>
+
+            <div class="form-row">
+              <label class="checkbox-row">
+                <input type="checkbox" id="ghEnabledInput" />
+                <strong data-i18n="ghEnableLabel">Enable bidirectional GitHub sync (optional)</strong>
+              </label>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-row">
+                <label for="ghOwnerInput" data-i18n="ghOwnerLabel">GitHub username or organization</label>
+                <input id="ghOwnerInput" class="input" type="text" placeholder="philippebaque" autocomplete="off" />
+              </div>
+              <div class="form-row">
+                <label for="ghRepoInput" data-i18n="ghRepoLabel">Dedicated private repository name</label>
+                <input
+                  id="ghRepoInput"
+                  class="input"
+                  type="text"
+                  data-i18n-placeholder="ghRepoPlaceholder"
+                  placeholder="vivaldi-history-archives"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="form-row">
+                <label for="ghBranchInput" data-i18n="ghBranchLabel">Branch</label>
+                <input id="ghBranchInput" class="input" type="text" value="main" autocomplete="off" />
+              </div>
+              <div class="form-row">
+                <label for="ghFolderInput" data-i18n="ghFolderLabel">Subfolder in repository</label>
+                <input id="ghFolderInput" class="input" type="text" value="archives" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label for="ghTokenInput" data-i18n="ghTokenLabel">Personal Access Token (stored locally only)</label>
+              <div class="toolbar" style="margin-bottom: 0">
+                <input
+                  id="ghTokenInput"
+                  class="input input-grow"
+                  type="password"
+                  data-i18n-placeholder="ghTokenPlaceholder"
+                  placeholder="github_pat_..."
+                  autocomplete="off"
+                />
+                <button id="ghToggleTokenBtn" class="btn btn-sm" type="button" data-i18n="ghShowTokenBtn">
+                  Show
+                </button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="checkbox-row">
+                <input type="checkbox" id="ghAutoSyncInput" checked />
+                <span data-i18n="ghAutoSyncLabel">Automatically sync after archiving (manual &amp; auto-archive)</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="ghCompressGzipInput" />
+                <span data-i18n="ghCompressLabel">Compress remote files as .json.gz (smaller repo; uncheck for plain .json)</span>
+              </label>
+            </div>
+
+            <div class="toolbar">
+              <button id="ghSaveTestBtn" class="btn" type="button" data-i18n="ghSaveTestBtn">
+                Save &amp; test connection
+              </button>
+              <button id="ghSyncNowBtn" class="btn btn-primary" type="button" data-i18n="ghSyncNowBtn">
+                Sync now (bidirectional)
+              </button>
+            </div>
+
+            <div id="ghSyncProgress" class="small muted hidden" style="margin-bottom: 8px"></div>
+            <div id="ghSyncNotice" class="notice hidden"></div>
+            <div id="ghLastSyncBox" class="notice small" style="margin-top: 10px"></div>
+          </div>
         </div>
       </section>
     </div>

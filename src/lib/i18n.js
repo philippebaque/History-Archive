@@ -24,6 +24,7 @@ export const TRANSLATIONS = {
     tabViewer: 'Browse Archives',
     tabIo: 'JSON Import / Export',
     tabAuto: 'Auto-Archive',
+    tabGithub: 'GitHub Sync',
 
     // Popup
     popupAutoOn: 'Auto: On',
@@ -103,6 +104,8 @@ export const TRANSLATIONS = {
     confirmDeleteTitle: 'Delete this archive',
     confirmDeleteBody:
       'Permanently delete the IndexedDB archive for {label} ({month})? Make sure you have exported it to JSON if needed.',
+    confirmDeleteBodyGithub:
+      'Delete the local IndexedDB archive for {label} ({month})? The remote file in your private GitHub repository is kept and will be re-imported on the next sync unless deleted on GitHub.',
     deleteBtn: 'Delete',
 
     // Tab 3: Import / Export
@@ -146,6 +149,61 @@ export const TRANSLATIONS = {
     autoLastRunBoxErr: 'Last run ({date}) failed: {error}',
     autoLastRunBoxNone: 'No automatic run recorded yet.',
 
+    // Tab 5: GitHub Sync
+    ghSecurityTitle: 'Security & privacy notice (important)',
+    ghSecurityDesc1:
+      'Your browsing history contains sensitive personal data (URLs, page titles, exact timestamps).',
+    ghSecurityRule1:
+      'Always store archives in a dedicated PRIVATE GitHub repository — never in a public repository or in the extension’s source code repository.',
+    ghSecurityRule2:
+      'Use a Fine-grained Personal Access Token scoped strictly to that single repository, with only "Contents: Read and write" permission.',
+    ghSecurityRule3:
+      'For your safety, the extension verifies repository visibility and refuses to sync with any public repository.',
+    ghSetupTitle: 'Create a dedicated private repository (if you don’t have one yet)',
+    ghSetupStep1:
+      'Create a dedicated private repository on GitHub (recommended name: vivaldi-history-archives), or create it directly below if your token has repo-creation rights.',
+    ghSetupStep2:
+      'Create a Fine-grained Personal Access Token restricted to that single private repository with Contents: Read and write.',
+    ghSetupStep3:
+      'Enter the same repository and a token on each of your Macs to share and merge archives bidirectionally.',
+    ghCreateRepoWebBtn: 'Create private repo on GitHub ↗',
+    ghCreateTokenWebBtn: 'Create Fine-grained Token ↗',
+    ghCreateRepoApiBtn: 'Create private repo via API',
+    ghConfigTitle: 'GitHub synchronization settings',
+    ghEnableLabel: 'Enable bidirectional GitHub sync (optional)',
+    ghOwnerLabel: 'GitHub username or organization',
+    ghRepoLabel: 'Dedicated private repository name',
+    ghRepoPlaceholder: 'vivaldi-history-archives',
+    ghBranchLabel: 'Branch',
+    ghFolderLabel: 'Subfolder in repository',
+    ghTokenLabel: 'Personal Access Token (stored locally only)',
+    ghTokenPlaceholder: 'github_pat_...',
+    ghShowTokenBtn: 'Show',
+    ghHideTokenBtn: 'Hide',
+    ghAutoSyncLabel: 'Automatically sync after archiving (manual & auto-archive)',
+    ghCompressLabel:
+      'Compress remote files as .json.gz (smaller repo & avoids 1 MB API limit; uncheck for plain .json)',
+    ghSaveTestBtn: 'Save & test connection',
+    ghSyncNowBtn: 'Sync now (bidirectional)',
+    ghPermissionDenied:
+      'Permission to access api.github.com was denied. GitHub sync remains disabled.',
+    ghTestingConn: 'Checking private repository on GitHub…',
+    ghTestOk: 'Connected to private repository {repo} ({count} remote month(s) found). Settings saved.',
+    ghCreatingRepo: 'Creating private repository on GitHub…',
+    ghCreateRepoOk:
+      'Private repository {repo} created and settings filled in. Now generate a Fine-grained Token scoped only to this repository if needed.',
+    ghCreateRepoApiHint:
+      'Enter a token and repository name first. Note: if your token is already scoped to existing repositories, use "Create private repo on GitHub ↗" instead.',
+    ghSyncRunning: 'Running bidirectional sync with GitHub…',
+    ghSyncProgress: 'Syncing {month} ({current}/{total})…',
+    ghSyncSuccess:
+      'Sync complete: {pulled} month(s) pulled/updated locally, {pushed} month(s) pushed to GitHub, {skipped} unchanged.',
+    ghLastSyncOk:
+      'Last sync ({date}): {total} month(s) ({pulled} pulled, {pushed} pushed, {skipped} unchanged).',
+    ghLastSyncNone: 'No GitHub sync run yet.',
+    archivingSuccessGithubSuffix: ' GitHub sync: {pulled} pulled, {pushed} pushed.',
+    archivingErrorGithubSuffix: ' (GitHub sync failed: {error})',
+
     // Shared service/validation errors
     errInvalidMonthKey: 'Invalid month key: {value}',
     errMissingUrl: 'Invalid entry: missing URL.',
@@ -157,7 +215,19 @@ export const TRANSLATIONS = {
     errTxIndexedDb: 'IndexedDB transaction error.',
     errTxAbortIndexedDb: 'IndexedDB transaction aborted.',
     errVerifyIndexedDb: 'IndexedDB verification failed for {month} — deletion aborted.',
-    errUnknown: 'Unknown error'
+    errUnknown: 'Unknown error',
+    errGithubMissingConfig: 'Please fill in GitHub owner, repository name, and token.',
+    errGithubAuthFailed: 'GitHub authentication failed (401): {message}',
+    errGithubForbidden: 'GitHub permission denied (403): {message}',
+    errGithubMissingRepoName: 'Please enter a repository name first.',
+    errGithubCreateRepoFailed: 'Failed to create private repository',
+    errGithubRepoPublic:
+      'Security block: the target GitHub repository is PUBLIC. Browsing history archives can only be synced to a PRIVATE repository.',
+    errGithubRepoNotFound: 'Repository "{repo}" not found or inaccessible with this token.',
+    errGithubVerifyRepoFailed: 'Failed to verify GitHub repository',
+    errGithubListFailed: 'Failed to list archive files on GitHub',
+    errGithubFetchFileFailed: 'Failed to download {path} from GitHub',
+    errGithubPushFailed: 'Failed to upload {path} to GitHub'
   },
 
   fr: {
@@ -180,6 +250,7 @@ export const TRANSLATIONS = {
     tabViewer: 'Consulter les archives',
     tabIo: 'Import / Export JSON',
     tabAuto: 'Archivage automatique',
+    tabGithub: 'Synchro GitHub',
 
     // Popup
     popupAutoOn: 'Auto : Actif',
@@ -259,6 +330,8 @@ export const TRANSLATIONS = {
     confirmDeleteTitle: 'Supprimer cette archive',
     confirmDeleteBody:
       'Voulez-vous supprimer définitivement l’archive IndexedDB de {label} ({month}) ? Pensez à l’avoir exportée en JSON si nécessaire.',
+    confirmDeleteBodyGithub:
+      'Supprimer l’archive locale IndexedDB de {label} ({month}) ? Le fichier sur votre dépôt GitHub privé est conservé et sera réimporté à la prochaine synchronisation (sauf suppression sur GitHub).',
     deleteBtn: 'Supprimer',
 
     // Tab 3: Import / Export
@@ -302,6 +375,61 @@ export const TRANSLATIONS = {
     autoLastRunBoxErr: 'Dernière exécution ({date}) en erreur : {error}',
     autoLastRunBoxNone: 'Aucune exécution automatique enregistrée pour le moment.',
 
+    // Tab 5: GitHub Sync
+    ghSecurityTitle: 'Consignes de sécurité & confidentialité (important)',
+    ghSecurityDesc1:
+      'Votre historique de navigation contient des données personnelles sensibles (URL, titres de pages, horaires exacts).',
+    ghSecurityRule1:
+      'Stockez toujours vos archives dans un dépôt GitHub PRIVÉ dédié — jamais dans un dépôt public ni dans le dépôt du code source de l’extension.',
+    ghSecurityRule2:
+      'Utilisez un Fine-grained Personal Access Token limité strictement à ce seul dépôt, avec uniquement la permission « Contents: Read and write ».',
+    ghSecurityRule3:
+      'Par sécurité, l’extension vérifie la visibilité du dépôt et refuse toute synchronisation avec un dépôt public.',
+    ghSetupTitle: 'Créer un dépôt privé dédié (si vous n’en avez pas encore)',
+    ghSetupStep1:
+      'Créez un dépôt privé dédié sur GitHub (nom conseillé : vivaldi-history-archives), ou créez-le directement ci-dessous si votre token a le droit de création.',
+    ghSetupStep2:
+      'Créez un Fine-grained Personal Access Token restreint à ce seul dépôt privé avec « Contents: Read and write ».',
+    ghSetupStep3:
+      'Renseignez le même dépôt et un token sur chacun de vos Mac pour partager et fusionner vos archives dans les deux sens.',
+    ghCreateRepoWebBtn: 'Créer un dépôt privé sur GitHub ↗',
+    ghCreateTokenWebBtn: 'Créer un Fine-grained Token ↗',
+    ghCreateRepoApiBtn: 'Créer le dépôt privé via l’API',
+    ghConfigTitle: 'Paramètres de synchronisation GitHub',
+    ghEnableLabel: 'Activer la synchronisation bidirectionnelle GitHub (optionnel)',
+    ghOwnerLabel: 'Nom d’utilisateur ou organisation GitHub',
+    ghRepoLabel: 'Nom du dépôt privé dédié',
+    ghRepoPlaceholder: 'vivaldi-history-archives',
+    ghBranchLabel: 'Branche',
+    ghFolderLabel: 'Sous-dossier dans le dépôt',
+    ghTokenLabel: 'Personal Access Token (stocké uniquement en local)',
+    ghTokenPlaceholder: 'github_pat_...',
+    ghShowTokenBtn: 'Afficher',
+    ghHideTokenBtn: 'Masquer',
+    ghAutoSyncLabel: 'Synchroniser automatiquement après chaque archivage (manuel & auto)',
+    ghCompressLabel:
+      'Compresser les fichiers distants en .json.gz (dépôt plus léger & évite la limite API de 1 Mo ; décocher pour du .json lisible)',
+    ghSaveTestBtn: 'Enregistrer & tester la connexion',
+    ghSyncNowBtn: 'Synchroniser maintenant (bidirectionnel)',
+    ghPermissionDenied:
+      'L’autorisation d’accès à api.github.com a été refusée. La synchro GitHub reste désactivée.',
+    ghTestingConn: 'Vérification du dépôt privé sur GitHub…',
+    ghTestOk: 'Connecté au dépôt privé {repo} ({count} mois détecté(s) à distance). Paramètres enregistrés.',
+    ghCreatingRepo: 'Création du dépôt privé sur GitHub…',
+    ghCreateRepoOk:
+      'Dépôt privé {repo} créé et champs pré-remplis. Créez maintenant un Fine-grained Token limité uniquement à ce dépôt si nécessaire.',
+    ghCreateRepoApiHint:
+      'Saisissez d’abord un token et un nom de dépôt. Remarque : si votre token est déjà limité à des dépôts existants, utilisez plutôt « Créer un dépôt privé sur GitHub ↗ ».',
+    ghSyncRunning: 'Synchronisation bidirectionnelle avec GitHub en cours…',
+    ghSyncProgress: 'Synchronisation de {month} ({current}/{total})…',
+    ghSyncSuccess:
+      'Synchronisation terminée : {pulled} mois récupéré(s)/mis à jour localement, {pushed} mois envoyé(s) sur GitHub, {skipped} inchangé(s).',
+    ghLastSyncOk:
+      'Dernière synchro ({date}) : {total} mois ({pulled} récupéré(s), {pushed} envoyé(s), {skipped} inchangé(s)).',
+    ghLastSyncNone: 'Aucune synchronisation GitHub effectuée pour le moment.',
+    archivingSuccessGithubSuffix: ' Synchro GitHub : {pulled} récupéré(s), {pushed} envoyé(s).',
+    archivingErrorGithubSuffix: ' (Échec synchro GitHub : {error})',
+
     // Shared service/validation errors
     errInvalidMonthKey: 'Clé de mois invalide : {value}',
     errMissingUrl: 'Entrée invalide : URL manquante.',
@@ -313,7 +441,19 @@ export const TRANSLATIONS = {
     errTxIndexedDb: 'Erreur de transaction IndexedDB.',
     errTxAbortIndexedDb: 'Transaction IndexedDB annulée.',
     errVerifyIndexedDb: 'Échec de vérification IndexedDB pour {month} — suppression annulée.',
-    errUnknown: 'Erreur inconnue'
+    errUnknown: 'Erreur inconnue',
+    errGithubMissingConfig: 'Veuillez renseigner le propriétaire GitHub, le nom du dépôt et le token.',
+    errGithubAuthFailed: 'Échec d’authentification GitHub (401) : {message}',
+    errGithubForbidden: 'Permission GitHub refusée (403) : {message}',
+    errGithubMissingRepoName: 'Veuillez d’abord saisir un nom de dépôt.',
+    errGithubCreateRepoFailed: 'Impossible de créer le dépôt privé',
+    errGithubRepoPublic:
+      'Blocage de sécurité : le dépôt GitHub ciblé est PUBLIC. Les archives d’historique ne peuvent être synchronisées que vers un dépôt PRIVÉ.',
+    errGithubRepoNotFound: 'Dépôt « {repo} » introuvable ou inaccessible avec ce token.',
+    errGithubVerifyRepoFailed: 'Impossible de vérifier le dépôt GitHub',
+    errGithubListFailed: 'Impossible de lister les archives sur GitHub',
+    errGithubFetchFileFailed: 'Impossible de télécharger {path} depuis GitHub',
+    errGithubPushFailed: 'Impossible d’envoyer {path} sur GitHub'
   }
 };
 
